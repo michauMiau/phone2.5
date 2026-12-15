@@ -54,6 +54,7 @@ page of `phone2.fig`, with its parts on the **Components · Settings** board.
 | Look and feel | Tilt shine | Toggle, on | Bubbles and spheres catch the light as you tilt the phone (motion.md › Tilt shine). Off: the still gloss |
 | Look and feel | Motion sensor | "No permission needed ✓" / "Not on this phone" | Status only. Android asks no permission for motion sensors; they're read only while Home or Settings is on screen. Without a sensor, Tilt shine is off and can't be turned on |
 | Look and feel | Badges | Toggle | Off: no counts on bubbles |
+| Look and feel | Icons | › | Sub-page (icons.md): the icon style (Regular, Themed, Dominant, Mixed, Aero) with a live preview, Aero's colour and reflection, and the circles' transparency, blur and frost |
 | Look and feel | Match wallpaper | Match / Matched ✓ | Sets the system home-screen wallpaper to All's gradient (onboarding.md › Setup · Wallpaper). "Matched" while it's still the one phone2 set |
 | About | Default home app | › phone2 / Change | Opens the system's home app picker |
 | About | Version | Text | The app's version name |

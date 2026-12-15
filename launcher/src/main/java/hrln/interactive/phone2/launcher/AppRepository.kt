@@ -11,11 +11,7 @@ import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.LinearGradient
-import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -25,14 +21,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
 import android.provider.Settings
 import android.view.View
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import hrln.interactive.phone2.designsystem.Vita
 import hrln.interactive.phone2.designsystem.components.Mdi
@@ -51,6 +45,12 @@ data class LaunchableApp(
     val component: ComponentName,
     val user: UserHandle,
     val icon: ImageBitmap,
+    /** The themed (monochrome) layer of an adaptive icon, or null when there is none; legacy icons tint [icon] itself. */
+    val mono: ImageBitmap?,
+    /** The icon's foreground on transparency (adaptive foreground layer, or a legacy icon at 70%), for the dominant style. */
+    val front: ImageBitmap,
+    /** The most saturated colour of [icon] (design/specs/icons.md › Dominant). */
+    val dominant: Color,
     val space: Space?,
     /** Installed in the last [NEW_FOR_MS] and not opened since this launcher started. */
     val isNew: Boolean,
@@ -80,18 +80,23 @@ class AppRepository(private val context: Context) {
     fun isOwn(app: LaunchableApp) = app.packageName == context.packageName
 
     /** Every launchable activity for this user, sorted by label, with its sphere icon rendered at [iconPx]. */
-    suspend fun launchableApps(iconPx: Int, iconBackground: Int, iconStyle: IconStyle = IconStyle.Default): List<LaunchableApp> = withContext(Dispatchers.Default) {
+    suspend fun launchableApps(iconPx: Int, iconBackground: Int): List<LaunchableApp> = withContext(Dispatchers.Default) {
         val now = System.currentTimeMillis()
         launcherApps.getActivityList(null, Process.myUserHandle())
             // Home itself isn't an app on Home; Launcher settings is
             .filter { it.componentName != home }
             .map { info ->
                 val pkg = info.componentName.packageName
+                val d = info.getIcon(0)
+                val bmp = d.sphereBitmap(iconPx, iconBackground)
                 LaunchableApp(
                     label = info.label.toString(),
                     component = info.componentName,
                     user = info.user,
-                    icon = info.sphereIcon(iconPx, iconBackground, iconStyle),
+                    icon = bmp.asImageBitmap(),
+                    mono = d.monoMask(iconPx),
+                    front = d.frontContent(iconPx),
+                    dominant = bmp.dominantColor(),
                     space = Spaces.classify(pkg, info.applicationInfo.category),
                     isNew = now - info.firstInstallTime < NEW_FOR_MS && !info.isSystemApp() && pkg != context.packageName,
                 )
@@ -133,12 +138,12 @@ class AppRepository(private val context: Context) {
     }.getOrDefault(emptyList())
 
     /** Up to [max] shortcuts with icons rendered as spheres, for the orbit. Empty when there are none. */
-    suspend fun shortcuts(app: LaunchableApp, iconPx: Int, iconBackground: Int, max: Int = 4, iconStyle: IconStyle = IconStyle.Default): List<AppShortcut> =
+    suspend fun shortcuts(app: LaunchableApp, iconPx: Int, iconBackground: Int, max: Int = 4): List<AppShortcut> =
         withContext(Dispatchers.Default) {
             val dpi = context.resources.displayMetrics.densityDpi
             shortcutInfos(app).take(max).mapNotNull { s ->
                 val label = (s.shortLabel ?: s.longLabel)?.toString() ?: return@mapNotNull null
-                val icon = runCatching { launcherApps.getShortcutIconDrawable(s, dpi) }.getOrNull()?.sphere(iconPx, iconBackground, iconStyle)
+                val icon = runCatching { launcherApps.getShortcutIconDrawable(s, dpi) }.getOrNull()?.sphereBitmap(iconPx, iconBackground)?.asImageBitmap()
                 AppShortcut(s.id, label, icon?.let(SphereFace::Icon)) { bounds -> runCatching { launcherApps.startShortcut(s, bounds, null) } }
             }
         }
@@ -225,130 +230,74 @@ private fun LauncherActivityInfo.isSystemApp() =
  * full-bleed (the layers are 108 units with the visible 72 in the middle, so they're drawn at 1.5×),
  * and a legacy icon sits at 70% on [background].
  */
-private fun LauncherActivityInfo.sphereIcon(px: Int, background: Int, style: IconStyle): ImageBitmap = getIcon(0).sphere(px, background, style)
-
-private fun Drawable.sphere(px: Int, background: Int, style: IconStyle): ImageBitmap {
-    val bmp = createBitmap(px, px)
+private fun Drawable.sphereBitmap(px: Int, background: Int): Bitmap {
+    val d: Drawable = this
+    val bmp: Bitmap = createBitmap(px, px)
     val c = Canvas(bmp)
-    when (style) {
-        IconStyle.Default -> drawOriginal(c, px, background)
-        IconStyle.Themed -> drawTinted(c, px, background, Vita.accent.toArgb())
-        IconStyle.Aero -> {
-            drawTinted(c, px, background, 0xFF4FB8E8.toInt())
-            c.gloss(px)
-        }
-        IconStyle.Dominant -> {
-            drawDominant(c, px)
-            c.gloss(px)
-        }
+    if (d is AdaptiveIconDrawable) {
+        val inset = px / 4
+        val bounds = Rect(-inset, -inset, px + inset, px + inset)
+        d.background?.apply { setBounds(bounds); draw(c) } ?: c.drawColor(background)
+        d.foreground?.apply { setBounds(bounds); draw(c) }
+    } else {
+        c.drawColor(background)
+        val inset = (px * 0.15f).roundToInt()
+        d.setBounds(inset, inset, px - inset, px - inset)
+        d.draw(c)
     }
+    return bmp
+}
+
+/**
+ * The themed (monochrome) layer of an adaptive icon as a mask to tint, full-bleed like [sphereBitmap].
+ * Null below Android 13 or when the icon has no monochrome layer; those tint the icon itself.
+ */
+private fun Drawable.monoMask(px: Int): ImageBitmap? {
+    if (this !is AdaptiveIconDrawable || Build.VERSION.SDK_INT < 33) return null
+    val m = monochrome ?: return null
+    val bmp = createBitmap(px, px)
+    val inset = px / 4
+    m.setBounds(Rect(-inset, -inset, px + inset, px + inset))
+    m.draw(Canvas(bmp))
     return bmp.asImageBitmap()
 }
 
-/** Original: adaptive layers full-bleed, or a legacy icon centred on [background]. */
-private fun Drawable.drawOriginal(c: Canvas, px: Int, background: Int) {
+/** The icon's foreground on transparency: the adaptive foreground layer full-bleed, or a legacy icon at 70%. */
+private fun Drawable.frontContent(px: Int): ImageBitmap {
+    val bmp = createBitmap(px, px)
+    val c = Canvas(bmp)
     if (this is AdaptiveIconDrawable) {
         val inset = px / 4
-        val bounds = Rect(-inset, -inset, px + inset, px + inset)
-        background?.apply { setBounds(bounds); draw(c) } ?: c.drawColor(background)
-        foreground?.apply { setBounds(bounds); draw(c) }
+        foreground?.apply { setBounds(Rect(-inset, -inset, px + inset, px + inset)); draw(c) }
     } else {
-        c.drawColor(background)
         val inset = (px * 0.15f).roundToInt()
         setBounds(inset, inset, px - inset, px - inset)
         draw(c)
     }
+    return bmp.asImageBitmap()
 }
 
-/** Tints the icon's shape to [tint]. Uses the adaptive monochrome layer when available. */
-private fun Drawable.drawTinted(c: Canvas, px: Int, background: Int, tint: Int) {
-    val shape = shapeOrNull()
-    if (shape == null) {
-        drawOriginal(c, px, background)
-        return
-    }
-    val inset = px / 4
-    val bounds = Rect(-inset, -inset, px + inset, px + inset)
-    if (this is AdaptiveIconDrawable) {
-        background?.apply { setBounds(bounds); draw(c) } ?: c.drawColor(background)
-    } else {
-        c.drawColor(background)
-    }
-    shape.drawTinted(c, bounds, tint)
-}
-
-/** Dominant: the icon's own dominant colour fills the shape, a white copy sits slightly larger behind it. */
-private fun Drawable.drawDominant(c: Canvas, px: Int) {
-    val dominant = dominantColor()
-    val shape = shapeOrNull() ?: return
-    val inset = px / 4
-    val bounds = Rect(-inset, -inset, px + inset, px + inset)
-    val outline = Rect(bounds.left - 2, bounds.top - 2, bounds.right + 2, bounds.bottom + 2)
-    c.drawRect(
-        0f, 0f, px.toFloat(), px.toFloat(),
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, px.toFloat(), px.toFloat(), mix(dominant, Color.WHITE, 0.22f), mix(dominant, Color.BLACK, 0.3f), Shader.TileMode.CLAMP)
-        },
-    )
-    shape.drawTinted(c, outline, Color.WHITE)
-    shape.drawTinted(c, bounds, dominant)
-}
-
-/** The drawable whose alpha is the icon's shape: adaptive monochrome, else the whole drawable. */
-private fun Drawable.shapeOrNull(): Drawable? = when {
-    this is AdaptiveIconDrawable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-        runCatching { monochrome }.getOrNull() ?: foreground ?: this
-    this is AdaptiveIconDrawable -> foreground ?: this
-    else -> this
-}
-
-/** Draws this shape tinted to [tint] within [rect]; clears the filter afterwards. */
-private fun Drawable.drawTinted(c: Canvas, rect: Rect, tint: Int) {
-    setBounds(rect)
-    setColorFilter(PorterDuffColorFilter(tint, PorterDuff.Mode.MULTIPLY))
-    draw(c)
-    clearColorFilter()
-}
-
-/** A soft diagonal highlight, the Frutiger Aero shine. */
-private fun Canvas.gloss(px: Int) {
-    drawRect(
-        0f, 0f, px.toFloat(), px.toFloat(),
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, px * 0.8f, px * 0.8f, 0x2FFFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
-        },
-    )
-}
-
-/** Mixes [a] towards [b] by [f] (0..1). */
-private fun mix(a: Int, b: Int, f: Float): Int {
-    fun ch(x: Int, y: Int) = (x + ((y - x) * f).toInt()).coerceIn(0, 255)
-    return Color.argb(Color.alpha(a), ch(Color.red(a), Color.red(b)), ch(Color.green(a), Color.green(b)), ch(Color.blue(a), Color.blue(b)))
-}
-
-/** The most common opaque colour in the icon, sampled from a small render. */
-private fun Drawable.dominantColor(): Int {
-    val size = 48
-    val sample = createBitmap(size, size)
-    val canvas = Canvas(sample)
-    setBounds(0, 0, size, size)
-    runCatching { draw(canvas) }
-    return dominantFromPixels(sample)
-}
-
-private fun dominantFromPixels(bitmap: Bitmap): Int {
-    val counts = IntArray(4096); val rs = IntArray(4096); val gs = IntArray(4096); val bs = IntArray(4096)
-    var best = 0; var bestCount = 0
-    for (y in 0 until bitmap.height step 2) {
-        for (x in 0 until bitmap.width step 2) {
-            val p = bitmap.getPixel(x, y)
-            if (Color.alpha(p) < 64) continue
-            val r = Color.red(p); val g = Color.green(p); val b = Color.blue(p)
-            val key = (r shr 4) * 256 + (g shr 4) * 16 + (b shr 4)
-            counts[key]++; rs[key] += r; gs[key] += g; bs[key] += b
-            if (counts[key] > bestCount) { bestCount = counts[key]; best = key }
+/**
+ * The dominant colour of [this]: downsampled to 16×16, the most saturated opaque pixel wins
+ * (saturation × opacity, tinted by brightness). Grey icons fall back to their average colour.
+ */
+private fun Bitmap.dominantColor(): Color {
+    val small = Bitmap.createScaledBitmap(this, 16, 16, true)
+    var best: Color? = null
+    var bestW = 0f
+    var r = 0f; var g = 0f; var b = 0f; var n = 0
+    for (y in 0 until 16) {
+        for (x in 0 until 16) {
+            val p = small.getPixel(x, y)
+            val a = (p ushr 24) / 255f
+            if (a < 0.5f) continue
+            val pr = (p ushr 16) / 255f; val pg = (p ushr 8) / 255f; val pb = p / 255f
+            r += pr; g += pg; b += pb; n++
+            val max = maxOf(pr, pg, pb)
+            val s = if (max == 0f) 0f else (max - minOf(pr, pg, pb)) / max
+            val w = s * a * (0.5f + max * 0.5f)
+            if (w > bestW) { bestW = w; best = Color(pr, pg, pb) }
         }
     }
-    if (bestCount == 0) return Vita.accent.toArgb()
-    return Color.rgb(rs[best] / bestCount, gs[best] / bestCount, bs[best] / bestCount)
+    return best ?: if (n > 0) Color(r / n, g / n, b / n) else Vita.rim
 }

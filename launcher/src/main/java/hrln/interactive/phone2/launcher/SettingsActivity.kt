@@ -20,6 +20,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,6 +75,8 @@ import hrln.interactive.phone2.designsystem.components.Toggle
 import hrln.interactive.phone2.designsystem.components.IconChoice
 import hrln.interactive.phone2.designsystem.components.Mdi
 import hrln.interactive.phone2.designsystem.components.SettingsTextField
+import hrln.interactive.phone2.designsystem.components.Bubble
+import hrln.interactive.phone2.designsystem.components.SettingSlider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -121,7 +128,7 @@ class SettingsActivity : ComponentActivity() {
     }
 }
 
-private enum class SettingsPage { Root, Categories, Sort, Hidden, Collection }
+private enum class SettingsPage { Root, Categories, Sort, Hidden, Collection, Icons }
 
 @Composable
 fun SettingsScreen(settings: LauncherSettings, repo: AppRepository, requested: String?, onRequestHandled: () -> Unit, onDone: () -> Unit) {
@@ -138,7 +145,7 @@ fun SettingsScreen(settings: LauncherSettings, repo: AppRepository, requested: S
     var apps by remember { mutableStateOf(emptyList<LaunchableApp>()) }
     val iconPx = with(density) { Size.sphereSmall.roundToPx() * 2 }
     val iconBg = vita.rim.toArgb()
-    LaunchedEffect(settings.iconStyle) { apps = emptyList(); apps = repo.launchableApps(iconPx, iconBg, settings.iconStyle).filter { !repo.isOwn(it) } }
+    LaunchedEffect(settings.iconStyle) { apps = emptyList(); apps = repo.launchableApps(iconPx, iconBg).filter { !repo.isOwn(it) } }
     BackHandler(enabled = page != SettingsPage.Root) { page = SettingsPage.Root }
 
     val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -164,6 +171,7 @@ fun SettingsScreen(settings: LauncherSettings, repo: AppRepository, requested: S
                     SettingsPage.Categories -> categories(settings, back = { page = SettingsPage.Root })
                     SettingsPage.Sort -> sort(settings, apps, back = { page = SettingsPage.Root })
                     SettingsPage.Hidden -> hidden(settings, apps, back = { page = SettingsPage.Root })
+                    SettingsPage.Icons -> icons(settings, apps, back = { page = SettingsPage.Root })
                 }
             }
         }
@@ -246,6 +254,7 @@ private fun LazyListScope.root(settings: LauncherSettings, apps: List<Launchable
             SettingsRow("Badges", divider = true) {
                 Toggle(settings.badges, { settings.badges = it })
             }
+            SettingsRow("Icons", divider = true, onClick = { open(SettingsPage.Icons) }) { Disclosure() }
             WallpaperRow(settings)
         }
     }
@@ -499,5 +508,103 @@ private fun LazyListScope.collection(settings: LauncherSettings, c: AppCollectio
             SettingsRow("Delete collection", onClick = { settings.deleteCollection(c.id); back() }, leading = { GlyphSphere(Mdi.delete) })
         }
     }
+}
+
+/**
+ * Settings › Icons (design/specs/icons.md): a live preview of the first five apps, the five
+ * styles each with a mini preview, Aero's colour and reflection while Aero is chosen, and the
+ * circles' transparency, blur and frost. Every control redraws the preview as it moves.
+ */
+private fun LazyListScope.icons(settings: LauncherSettings, apps: List<LaunchableApp>, back: () -> Unit) {
+    header("Icons", back)
+    item { IconsPreview(settings, apps) }
+    item {
+        SettingsGroup("Icon style") {
+            val sample = apps.firstOrNull()
+            IconStyle.entries.forEachIndexed { i, s ->
+                SettingsRow(
+                    s.label,
+                    divider = i > 0,
+                    leading = sample?.let { app -> { StylePreview(app, s, settings) } },
+                    onClick = { settings.iconStyle = s },
+                ) {
+                    if (settings.iconStyle == s) Glyph(Mdi.checkBold, Phone2.vita.accent, Size.iconSmall)
+                }
+            }
+        }
+    }
+    if (settings.iconStyle == IconStyle.Aero) {
+        item {
+            SettingsGroup("Aero") {
+                SettingsRow("Icon colour") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
+                        aeroSwatches.forEach { c ->
+                            val on = androidx.compose.ui.graphics.Color(settings.aeroColor) == c
+                            Box(
+                                Modifier
+                                    .size(Size.sphereSmall - Spacing.s4)
+                                    .clip(CircleShape)
+                                    .background(SolidColor(c))
+                                    .border(if (on) Size.focusRing else Size.rimThin, if (on) Phone2.vita.accent else Phone2.vita.rim, CircleShape)
+                                    .clickable { settings.aeroColor = c.value.toInt() },
+                            )
+                        }
+                    }
+                }
+                SettingsRow("Reflection", divider = true) {
+                    SettingSlider(settings.aeroReflection, { settings.aeroReflection = it }, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+    item {
+        SettingsGroup("Circles") {
+            SettingsRow("Transparency") {
+                SettingSlider(settings.circleTransparency, { settings.circleTransparency = it }, Modifier.weight(1f))
+            }
+            SettingsRow("Blur", divider = true) {
+                SettingSlider(settings.circleBlur, { settings.circleBlur = it }, Modifier.weight(1f))
+            }
+            SettingsRow("Frost", divider = true) {
+                SettingSlider(settings.circleFrost, { settings.circleFrost = it }, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** The live preview: real Home bubbles for the first five apps, drawn with the current settings. */
+@Composable
+private fun IconsPreview(settings: LauncherSettings, apps: List<LaunchableApp>) {
+    val context = LocalContext.current
+    val fallback = Phone2.vita.accent
+    val accent = remember { systemAccent(context) ?: fallback }
+    SettingsGroup("Preview") {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(Spacing.s12),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s10),
+        ) {
+            apps.take(5).forEach { app ->
+                Bubble(
+                    face = iconFace(app, settings.iconStyle, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent),
+                    circle = iconCircle(app, settings.iconStyle, Phone2.vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost),
+                    contentDescription = app.label,
+                )
+            }
+            if (apps.isEmpty()) BasicText("No apps to preview", style = Phone2.type.vita.body.copy(color = Phone2.vita.mute))
+        }
+    }
+}
+
+/** A style's mini preview on a sample app's icon, for the style rows. */
+@Composable
+private fun StylePreview(app: LaunchableApp, style: IconStyle, settings: LauncherSettings) {
+    val context = LocalContext.current
+    val fallback = Phone2.vita.accent
+    val accent = remember { systemAccent(context) ?: fallback }
+    Sphere(
+        face = iconFace(app, style, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent),
+        Size.sphereSmall,
+        circle = iconCircle(app, style, Phone2.vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost),
+    )
 }
 

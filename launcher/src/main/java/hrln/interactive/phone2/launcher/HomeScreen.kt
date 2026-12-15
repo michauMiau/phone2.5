@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.lerp
@@ -116,7 +117,7 @@ fun HomeScreen(state: HomeState) {
     LaunchedEffect(settings.iconStyle) {
         suspend fun load() {
             state.apps = emptyList()
-            state.apps = state.repo.launchableApps(iconPx, iconBg, settings.iconStyle)
+            state.apps = state.repo.launchableApps(iconPx, iconBg)
         }
         load()
         state.repo.changes().collect { load() }
@@ -450,7 +451,7 @@ fun HomeScreen(state: HomeState) {
             return
         }
         scope.launch {
-            val shortcuts = state.repo.shortcuts(app, orbitIconPx, iconBg, iconStyle = IconStyle.Default)
+            val shortcuts = state.repo.shortcuts(app, orbitIconPx, iconBg)
             if (shortcuts.isEmpty()) open(app, bounds)
             else {
                 haptics.perform(Haptic.Focus)
@@ -464,7 +465,9 @@ fun HomeScreen(state: HomeState) {
         space = OpenSpace(app, bounds, state.repo.systemActions(app, actionBrush, onCollections = { picking = app }, onNotifications = { historyOf = app }))
         spaceOpen = true
     }
-    val host = remember(state, actionBrush) {
+    // The themed style's tint: the system's Material You accent, or the token's when there is none
+    val accent = remember { systemAccent(view.context) ?: vita.accent }
+    val host = remember(state, actionBrush, settings.iconStyle, settings.aeroColor, settings.aeroReflection, settings.circleTransparency, settings.circleBlur, settings.circleFrost, accent) {
         BubbleHost(
             badge = { if (settings.badges) state.notifications.countFor(it.packageName) else 0 },
             onOpen = ::tap,
@@ -477,6 +480,8 @@ fun HomeScreen(state: HomeState) {
                 if (c == null || !rackArea.contains(home)) Offset.Zero else (c - home) * ((1f - PoolRackPack) * stage())
             },
             chrome = { 1f - stage() },
+            face = { app -> iconFace(app, settings.iconStyle, Color(settings.aeroColor), settings.aeroReflection, accent) },
+            circle = { app -> iconCircle(app, settings.iconStyle, vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost) },
             onPlaced = { slot, app, at -> if (at == null) placed.remove(slot) else placed[slot] = app to at },
         )
     }
@@ -598,7 +603,7 @@ fun HomeScreen(state: HomeState) {
                                 kotlin.math.abs(last.x - down.position.x) > kotlin.math.abs(last.y - down.position.y) * 2f -> {
                                 scope.launch {
                                     // Quick actions never get themed; the orbit shows the app's own icon.
-                                    val shortcuts = state.repo.shortcuts(target, orbitIconPx, iconBg, iconStyle = IconStyle.Default)
+                                    val shortcuts = state.repo.shortcuts(target, orbitIconPx, iconBg)
                                     if (shortcuts.isEmpty()) open(target, null) else shortcuts.first().open(null)
                                 }
                                 haptics.perform(Haptic.Confirm)

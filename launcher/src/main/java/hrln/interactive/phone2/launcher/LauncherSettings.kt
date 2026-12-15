@@ -15,13 +15,13 @@ enum class StartOn(val label: String) { All("All"), Last("Last") }
 /** What tapping a bubble does (Settings › Apps › Tap opens). */
 enum class TapOpens(val label: String) { Shortcuts("Shortcuts"), App("App") }
 
-/** How app icons are drawn (Settings › Look › Icons). */
+/** How app icons are drawn on Home (Settings › Icons, design/specs/icons.md). */
 enum class IconStyle(val label: String) {
-    Default("Original"),
+    Regular("Regular"),
     Themed("Themed"),
-    Aero("Frutiger Aero"),
-    /** Icon's own dominant colour as the fill, with a white outline and an Aero gloss. */
     Dominant("Dominant"),
+    Mixed("Mixed"),
+    Aero("Aero"),
 }
 
 /** How the wallpaper behaves while you swipe between pages (Settings › Look › Wallpaper motion). */
@@ -56,9 +56,6 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     /** A user-picked home wallpaper URI; empty means the built-in Vita wave. */
     var customWallpaperUri by pref("", "customWallpaperUri")
 
-    /** Original, themed to the launcher's accent, or themed with a Frutiger Aero gloss. */
-    var iconStyle by pref(IconStyle.Default, "iconStyle") { IconStyle.valueOf(it) }
-
     /** Gestures (Settings › Gestures), each independently switchable. */
     var searchFromTop by pref(true, "searchFromTop")
     var wallpaperLongPress by pref(true, "wallpaperLongPress")
@@ -68,6 +65,15 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
 
     /** Saved bubble order, by app key, comma separated. */
     var appOrder by pref("", "appOrder")
+
+    // ── Icons (design/specs/icons.md): style, Aero's tint and reflection, the circles' look
+    var iconStyle by pref(IconStyle.Regular, "iconStyle") { IconStyle.valueOf(it) }
+    /** The Aero glyph's tint, as ARGB. */
+    var aeroColor by pref(0xFF2563FF.toInt(), "aeroColor") { it.toInt() }
+    var aeroReflection by pref(0.7f, "aeroReflection") { it.toFloat() }
+    var circleTransparency by pref(1f, "circleTransparency") { it.toFloat() }
+    var circleBlur by pref(0f, "circleBlur") { it.toFloat() }
+    var circleFrost by pref(0f, "circleFrost") { it.toFloat() }
 
     /** The id the system gave phone2's matched home wallpaper (HomeWallpaper), or -1. */
     var wallpaperId by pref(-1, "wallpaperId") { it.toInt() }

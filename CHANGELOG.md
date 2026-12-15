@@ -1,5 +1,12 @@
 # Changelog
 
+## Icons section (merged from the model A/B run)
+
+- Settings › Icons: dedicated page with a live preview, five styles (Regular, Themed, Dominant,
+  Mixed, Aero), editable Aero colour and reflection, and circle transparency, blur and frost.
+- Themed and Mixed use the app's monochrome layer; Dominant samples the icon's own colour.
+- See `design/specs/icons.md`.
+
 ## Unreleased (fork `michauMiau/phone2.5`)
 
 ### Performance
