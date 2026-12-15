@@ -15,16 +15,20 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +48,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
@@ -358,4 +363,44 @@ fun IconChoice(icon: androidx.compose.ui.graphics.vector.ImageVector, selected: 
             .clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphSphere(icon, Size.sphere - Spacing.s4, on = selected) }
+}
+
+/**
+ * A settings slider (Components › Settings): a `vita/track` capsule with a `vita/routeOn` fill up
+ * to [value] and a white glass knob that follows it. Drag along the track, or tap to jump there;
+ * [value] is 0…1.
+ */
+@Composable
+fun SettingSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+    val knob = Size.toggleKnob
+    var trackWidth by remember { mutableFloatStateOf(0f) }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(knob)
+            .onGloballyPositioned { trackWidth = it.size.width.toFloat() }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var done = false
+                    while (!done) {
+                        val e = awaitPointerEvent()
+                        val c = e.changes.first()
+                        val w = trackWidth - knob.toPx()
+                        if (w > 0f) onChange(((c.position.x - knob.toPx() / 2) / w).coerceIn(0f, 1f))
+                        done = e.changes.none { it.pressed }
+                    }
+                }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.fillMaxWidth().height(Spacing.s8).background(vita.track, CircleShape))
+        Box(Modifier.fillMaxWidth(value).height(Spacing.s8).background(vita.routeOn.brush, CircleShape))
+        Box(
+            Modifier
+                .size(knob)
+                .glass(CircleShape, vita.pillOn.brush, vita, dropY = Size.rimThin, dropBlur = Spacing.s4, drop = vita.shadow.bubble)
+                .offset { IntOffset((value * (trackWidth - knob.toPx())).toInt(), 0) },
+        )
+    }
 }

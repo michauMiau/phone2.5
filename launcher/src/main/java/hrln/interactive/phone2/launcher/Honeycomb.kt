@@ -35,6 +35,7 @@ import hrln.interactive.phone2.designsystem.Spacing
 import hrln.interactive.phone2.designsystem.components.Bubble
 import hrln.interactive.phone2.designsystem.components.PageDots
 import hrln.interactive.phone2.designsystem.components.SphereFace
+import hrln.interactive.phone2.designsystem.components.IconCircle
 import hrln.interactive.phone2.designsystem.components.edgeBlur
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -55,6 +56,10 @@ class BubbleHost(
     val pull: (home: Offset) -> Offset = { Offset.Zero },
     /** The page dots' alpha: they fade as the table comes in. */
     val chrome: () -> Float = { 1f },
+    /** The face each bubble draws for the chosen icon style (design/specs/icons.md). */
+    val face: (LaunchableApp) -> SphereFace = { SphereFace.Icon(it.icon) },
+    /** The disc behind each bubble's icon, or null when the style covers the sphere (icons.md › The circle). */
+    val circle: (LaunchableApp) -> IconCircle? = { null },
     /** Each bubble slot reports where it is (null once it's gone), so the pool table can find what's on screen. */
     val onPlaced: (slot: Any, app: LaunchableApp, at: LayoutCoordinates?) -> Unit = { _, _, _ -> },
 )
@@ -207,7 +212,8 @@ private fun BubbleSlot(app: LaunchableApp, host: BubbleHost, arrival: Arrival?, 
             },
     ) {
         Bubble(
-            face = SphereFace.Icon(app.icon),
+            face = host.face(app),
+            circle = host.circle(app),
             badge = if (landed) host.badge(app) else 0,
             isNew = app.isNew && landed,
             contentDescription = app.label,

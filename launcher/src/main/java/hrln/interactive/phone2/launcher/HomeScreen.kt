@@ -36,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.util.lerp
@@ -448,7 +449,9 @@ fun HomeScreen(state: HomeState) {
         space = OpenSpace(app, bounds, state.repo.systemActions(app, actionBrush, onCollections = { picking = app }, onNotifications = { historyOf = app }))
         spaceOpen = true
     }
-    val host = remember(state, actionBrush) {
+    // The themed style's tint: the system's Material You accent, or the token's when there is none
+    val accent = remember { systemAccent(view.context) ?: vita.accent }
+    val host = remember(state, actionBrush, settings.iconStyle, settings.aeroColor, settings.aeroReflection, settings.circleTransparency, settings.circleBlur, settings.circleFrost, accent) {
         BubbleHost(
             badge = { if (settings.badges) state.notifications.countFor(it.packageName) else 0 },
             onOpen = ::tap,
@@ -461,6 +464,8 @@ fun HomeScreen(state: HomeState) {
                 if (c == null || !rackArea.contains(home)) Offset.Zero else (c - home) * ((1f - PoolRackPack) * stage())
             },
             chrome = { 1f - stage() },
+            face = { app -> iconFace(app, settings.iconStyle, Color(settings.aeroColor), settings.aeroReflection, accent) },
+            circle = { app -> iconCircle(app, settings.iconStyle, vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost) },
             onPlaced = { slot, app, at -> if (at == null) placed.remove(slot) else placed[slot] = app to at },
         )
     }

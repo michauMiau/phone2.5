@@ -34,10 +34,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -60,7 +64,21 @@ sealed interface SphereFace {
 
     /** A plain token gradient, like the pool table's cue ball. */
     data class Solid(val brush: Brush) : SphereFace
+
+    /**
+     * An icon's silhouette (its monochrome layer, or the icon itself) tinted with [color], as the
+     * themed and aero styles draw it (design/specs/icons.md). [reflection] is the extra gloss
+     * over the glyph, 0…1: Aero's editable reflection.
+     */
+    data class Tinted(val mask: ImageBitmap, val color: Color, val reflection: Float = 0f) : SphereFace
 }
+
+/**
+ * The disc an icon sits on (design/specs/icons.md › The circle): [color] at [transparency],
+ * its edge softened by [blur] (0…1 of `spacing/8`) and veiled in white by [frost] (0…1, up to
+ * 70%). It replaces the sphere's white `vita/rim` background, so transparency shows the wallpaper.
+ */
+data class IconCircle(val color: Color, val transparency: Float, val blur: Float, val frost: Float)
 
 @Composable
 private fun BoxScope.Face(face: SphereFace, d: Dp, glyphRatio: Float) {
@@ -76,6 +94,33 @@ private fun BoxScope.Face(face: SphereFace, d: Dp, glyphRatio: Float) {
                 Glyph(face.icon, vita.rim, d * glyphRatio, Modifier.align(Alignment.Center))
             }
             is SphereFace.Solid -> Box(Modifier.matchParentSize().background(face.brush))
+            is SphereFace.Tinted -> {
+                Image(
+                    face.mask, contentDescription = null, contentScale = ContentScale.Crop,
+                    colorFilter = ColorFilter.tint(face.color),
+                    modifier = Modifier.matchParentSize(),
+                )
+                // Aero's reflection: a crescent gloss and a specular spot over the glyph
+                if (face.reflection > 0f) {
+                    val a = face.reflection
+                    Box(
+                        Modifier.matchParentSize().drawBehind {
+                            drawRect(
+                                Brush.linearGradient(
+                                    listOf(Color.White.copy(alpha = 0.4f * a), Color.Transparent),
+                                    start = Offset.Zero, end = Offset(0f, size.height * 0.45f),
+                                ),
+                            )
+                            drawCircle(
+                                Brush.radialGradient(
+                                    0f to Color.White.copy(alpha = 0.5f * a), 1f to Color.White.copy(alpha = 0f),
+                                    center = Offset(size.width * 0.5f, size.height * 0.16f), radius = size.width * 0.22f,
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
         }
     }
 }
@@ -94,6 +139,7 @@ fun Bubble(
     badge: Int = 0,
     isNew: Boolean = false,
     selected: Boolean = false,
+    circle: IconCircle? = null,
     contentDescription: String? = null,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit = {},
@@ -133,7 +179,7 @@ fun Bubble(
                     .border(Size.focusRing, vita.accent, ringShape),
             )
         }
-        BubbleGlass(face, Modifier.fillMaxSize())
+        BubbleGlass(face, Modifier.fillMaxSize(), circle)
         // Badge: 26 at x d−24, y −2
         AnimatedVisibility(
             visible = badge > 0,
@@ -149,14 +195,15 @@ fun Bubble(
 
 /** The bubble's glass sphere itself, without its states or touch handling. */
 @Composable
-private fun BubbleGlass(face: SphereFace, modifier: Modifier) {
+private fun BubbleGlass(face: SphereFace, modifier: Modifier, circle: IconCircle? = null) {
     val d = Size.bubble
     Box(
         modifier
             .sphereDepth(d, vita)
-            .clip(CircleShape)
-            .background(vita.rim),
+            .clip(CircleShape),
     ) {
+        // The icon's circle replaces the white rim background when the style draws one
+        if (circle == null) Box(Modifier.matchParentSize().background(vita.rim)) else IconDisc(circle)
         Face(face, d, glyphRatio = 0.48f)
         Box(Modifier.matchParentSize().sphereLights(d, vita))
         // Crescent gloss: an oval (x .2d, y .07d, .6d × .34d) that stays inside the rim; the fig's
@@ -164,6 +211,19 @@ private fun BubbleGlass(face: SphereFace, modifier: Modifier) {
         // With Tilt shine on it slides as you tilt, with a pool-ball specular spot
         Box(Modifier.matchParentSize().tiltGloss(vita.gloss, vita.rim, vita.light.core, LocalTilt.current))
         Box(Modifier.matchParentSize().border(Size.bubbleRim, vita.rim, CircleShape))
+    }
+}
+
+/** The disc behind an icon: [IconCircle]'s colour at its transparency, blurred edge, white frost. */
+@Composable
+private fun BoxScope.IconDisc(circle: IconCircle) {
+    Box(
+        Modifier
+            .matchParentSize()
+            .background(circle.color.copy(alpha = circle.transparency))
+            .then(if (circle.blur > 0f) Modifier.blur(Spacing.s8 * circle.blur) else Modifier),
+    ) {
+        if (circle.frost > 0f) Box(Modifier.matchParentSize().background(Color.White.copy(alpha = circle.frost * 0.7f)))
     }
 }
 
@@ -257,17 +317,18 @@ fun NewTag(modifier: Modifier = Modifier) {
 
 /**
  * Inline sphere (Components › Sphere): 28–52, 1.5–2 px rim, lit from the top. Used in
- * notification rows, search pills, the top hit and the Now Playing strip.
+ * notification rows, search pills, the top hit and the Now Playing strip. [circle] draws an
+ * [IconCircle] disc instead of the white background, as the icon styles do on Home's bubbles.
  */
 @Composable
-fun Sphere(face: SphereFace, size: Dp, modifier: Modifier = Modifier, drop: androidx.compose.ui.graphics.Color = vita.shadow.bubble) {
+fun Sphere(face: SphereFace, size: Dp, modifier: Modifier = Modifier, drop: androidx.compose.ui.graphics.Color = vita.shadow.bubble, circle: IconCircle? = null) {
     Box(
         modifier
             .size(size)
             .dropShadow(CircleShape, Shadow(radius = size / 5, color = drop, offset = down(size / 12)))
-            .clip(CircleShape)
-            .background(vita.rim),
+            .clip(CircleShape),
     ) {
+        if (circle == null) Box(Modifier.matchParentSize().background(vita.rim)) else IconDisc(circle)
         Face(face, size, glyphRatio = 0.5f)
         Box(Modifier.matchParentSize().smallSphereLights(size, vita))
         LocalTilt.current?.let { Box(Modifier.matchParentSize().tiltSpot(vita.rim, vita.light.core, it)) }
