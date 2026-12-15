@@ -37,19 +37,11 @@ import hrln.interactive.phone2.designsystem.components.Sphere
 
 // Each page fills the screen and runs under the category bar: [header] is the bar's bottom edge.
 
-/** All: every app, with a fade into the bottom edge. */
+/** All: every app. */
 @Composable
 fun AllPage(apps: List<LaunchableApp>, host: BubbleHost, header: Dp, navBottom: Dp) {
-    val vita = Phone2.vita
     Box(Modifier.fillMaxSize()) {
         HoneycombPager(apps, host, top = header + Size.gridTop, bottom = navBottom, header = header)
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(Size.liveStrip)
-                .background(Brush.verticalGradient(listOf(vita.wallpaper.end.copy(alpha = 0f), vita.wallpaper.end))),
-        )
     }
 }
 

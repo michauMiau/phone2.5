@@ -3,13 +3,16 @@ package hrln.interactive.phone2.launcher
 import android.app.role.RoleManager
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -134,7 +138,7 @@ fun SettingsScreen(settings: LauncherSettings, repo: AppRepository, requested: S
     var apps by remember { mutableStateOf(emptyList<LaunchableApp>()) }
     val iconPx = with(density) { Size.sphereSmall.roundToPx() * 2 }
     val iconBg = vita.rim.toArgb()
-    LaunchedEffect(Unit) { apps = repo.launchableApps(iconPx, iconBg).filter { !repo.isOwn(it) } }
+    LaunchedEffect(settings.iconStyle) { apps = emptyList(); apps = repo.launchableApps(iconPx, iconBg, settings.iconStyle).filter { !repo.isOwn(it) } }
     BackHandler(enabled = page != SettingsPage.Root) { page = SettingsPage.Root }
 
     val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -226,8 +230,14 @@ private fun LazyListScope.root(settings: LauncherSettings, apps: List<Launchable
     }
     item {
         SettingsGroup("Look and feel") {
-            SettingsRow("Moving wallpaper") {
-                Toggle(settings.movingWallpaper, { settings.movingWallpaper = it })
+            WallpaperRows(settings)
+            SettingsRow("Wallpaper motion", divider = true) {
+                NewBadge()
+                Segmented(WallpaperMotion.entries, settings.wallpaperMotion, { settings.wallpaperMotion = it }, { it.label })
+            }
+            SettingsRow("Icons", divider = true) {
+                NewBadge()
+                Segmented(IconStyle.entries, settings.iconStyle, { settings.iconStyle = it }, { it.label })
             }
             SettingsRow("Haptics", divider = true) {
                 Segmented(HapticLevel.entries, settings.haptics, { settings.haptics = it }, { it.label })
@@ -239,7 +249,54 @@ private fun LazyListScope.root(settings: LauncherSettings, apps: List<Launchable
             WallpaperRow(settings)
         }
     }
+    item {
+        SettingsGroup("Gestures") {
+            SettingsRow("Search from top") { ToggleWithBadge(settings.searchFromTop, { settings.searchFromTop = it }) }
+            SettingsRow("Wallpaper long press", divider = true) { ToggleWithBadge(settings.wallpaperLongPress, { settings.wallpaperLongPress = it }) }
+            SettingsRow("Top bar swipe", divider = true) { ToggleWithBadge(settings.topBarSwipe, { settings.topBarSwipe = it }) }
+            SettingsRow("Drag to reorder", divider = true) { ToggleWithBadge(settings.dragReorder, { settings.dragReorder = it }) }
+            SettingsRow("Swipe to app action", divider = true) { ToggleWithBadge(settings.swipeToAction, { settings.swipeToAction = it }) }
+        }
+    }
     item { AboutGroup() }
+}
+
+@Composable
+private fun WallpaperRows(settings: LauncherSettings) {
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            settings.customWallpaperUri = uri.toString()
+        }
+    }
+    SettingsRow("Wallpaper", onClick = { picker.launch("image/*") }) {
+        NewBadge()
+        Disclosure(if (settings.customWallpaperUri.isEmpty()) "Vita" else "Custom")
+    }
+    if (settings.customWallpaperUri.isNotEmpty()) {
+        SettingsRow("Reset wallpaper", divider = true, onClick = { settings.customWallpaperUri = "" }) { Disclosure() }
+    }
+}
+
+/** Small "NEW" chip marking a setting this fork added. */
+@Composable
+private fun NewBadge() {
+    val vita = Phone2.vita
+    Box(
+        Modifier
+            .background(vita.accent.copy(alpha = 0.16f), RoundedCornerShape(Spacing.s4))
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+    ) {
+        BasicText("NEW", style = Phone2.type.vita.caption.copy(color = vita.accent))
+    }
+}
+
+/** A toggle with the "NEW" chip in front of it, for rows this fork added. */
+@Composable
+private fun ToggleWithBadge(checked: Boolean, onChange: (Boolean) -> Unit) {
+    NewBadge()
+    Toggle(checked, onChange)
 }
 
 /**

@@ -157,7 +157,7 @@ fun OnboardingScreen(settings: LauncherSettings, onLastStep: (Boolean) -> Unit =
             // consume them: a consumed move cancels the taps on the buttons and chips above it
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
     ) {
-        VitaWallpaper(colors = { GradientPair(start, end) }, scroll = { scroll.value }, moving = settings.movingWallpaper, modifier = Modifier.fillMaxSize())
+        VitaWallpaper(colors = { GradientPair(start, end) }, scroll = { scroll.value }, moving = settings.wallpaperMotion == WallpaperMotion.Drift, modifier = Modifier.fillMaxSize())
 
         AnimatedContent(
             targetState = step,
@@ -578,8 +578,8 @@ private fun FeelStep(settings: LauncherSettings) {
     }
     Spacer(Modifier.height(Spacing.s32))
     SettingsGroup(null) {
-        SettingsRow("Moving wallpaper", leading = { GlyphSphere(Mdi.waves) }) {
-            Toggle(settings.movingWallpaper, { settings.movingWallpaper = it })
+        SettingsRow("Wallpaper motion", leading = { GlyphSphere(Mdi.waves) }) {
+            Segmented(WallpaperMotion.entries, settings.wallpaperMotion, { settings.wallpaperMotion = it }, { it.label })
         }
         SettingsRow("Haptics", divider = true, leading = { GlyphSphere(Mdi.vibrate) }) {
             Segmented(HapticLevel.entries, settings.haptics, { settings.haptics = it }, { it.label })

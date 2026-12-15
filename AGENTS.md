@@ -20,6 +20,15 @@ An Android home-screen launcher, with its design system kept beside the code.
 - New UI: write `design/specs/<surface>.md`, then draw it in `phone2.fig`, then build it.
 - Don't commit `design/phone2.fig` changes the user didn't ask for.
 
+## Gestures and customization
+
+- Gesture switches in `LauncherSettings` gate the handlers in `HomeScreen`. A pointer handler that
+  only observes must not consume changes; the pager and bubbles keep their own gestures.
+- Saved bubble order is a comma-separated list of app keys in `appOrder`. New apps sort after it by
+  label; never write raw dp literals for gesture thresholds, use `Spacing`.
+- The wallpaper shader must not contain per-pixel loops. Specks are drawn on the canvas, and the
+  drift state advances at `WALLPAPER_FPS`, not at display refresh rate.
+
 ## Commands
 
 - Build: `./gradlew :launcher:assembleDebug`

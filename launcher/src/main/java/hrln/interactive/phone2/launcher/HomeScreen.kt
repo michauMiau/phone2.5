@@ -1,8 +1,10 @@
 package hrln.interactive.phone2.launcher
 
 import android.app.Activity
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,9 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -46,6 +50,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -72,9 +77,11 @@ import hrln.interactive.phone2.designsystem.components.VitaWallpaper
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Launcher state that outlives a composition: installed apps, notifications, Home presses. */
 class HomeState(val repo: AppRepository, val notifications: LiveNotifications, val settings: LauncherSettings) {
@@ -102,21 +109,22 @@ fun HomeScreen(state: HomeState) {
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    // Apps: load once, reload when packages change
+    val settings = state.settings
+    // Apps: load once, reload when packages change or the icon style changes
     val iconPx = with(density) { Size.bubble.roundToPx() }
     val iconBg = vita.rim.toArgb()
-    LaunchedEffect(Unit) {
+    LaunchedEffect(settings.iconStyle) {
         suspend fun load() {
-            state.apps = state.repo.launchableApps(iconPx, iconBg)
+            state.apps = emptyList()
+            state.apps = state.repo.launchableApps(iconPx, iconBg, settings.iconStyle)
         }
         load()
         state.repo.changes().collect { load() }
     }
-    val settings = state.settings
     val apps = state.apps
     // The grid's apps: hidden ones left out (search still has them), sorted by any space overrides
-    val gridApps = remember(apps, settings.hiddenApps, settings.spaceOverrides) {
-        apps.filterNot(settings::isHidden).map { it.copy(space = settings.spaceFor(it)) }
+    val gridApps = remember(apps, settings.hiddenApps, settings.spaceOverrides, settings.appOrder) {
+        settings.ordered(apps.filterNot(settings::isHidden).map { it.copy(space = settings.spaceFor(it)) })
     }
     val appsByPackage = remember(apps) { apps.groupBy { it.packageName } }
     // Only notifications from apps on Home: system and shell ones have no bubble to show them on
@@ -262,6 +270,8 @@ fun HomeScreen(state: HomeState) {
     var pullPx by remember { mutableFloatStateOf(0f) }
     val opened = remember { Animatable(0f) }
     var searchOpen by remember { mutableStateOf(false) }
+    var startedAtTop by remember { mutableStateOf(false) }
+    val topEdgePx = with(density) { Spacing.s16.toPx() }
     val searchProgress: () -> Float = { max(opened.value, (pullPx / thresholdPx).coerceIn(0f, 1f)) }
     // Pull to search: a threshold haptic as the pull passes 88 and a softer one if it goes back
     var pastThreshold by remember { mutableStateOf(false) }
@@ -302,7 +312,8 @@ fun HomeScreen(state: HomeState) {
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (available.y > 0f && source == NestedScrollSource.UserInput && !searchOpen && settings.pullToSearch) {
+                if (available.y > 0f && source == NestedScrollSource.UserInput && !searchOpen &&
+                    (settings.pullToSearch || (settings.searchFromTop && startedAtTop))) {
                     pullPx += available.y * 0.5f // rubber band
                     trackPull()
                     return Offset(0f, available.y)
@@ -330,6 +341,11 @@ fun HomeScreen(state: HomeState) {
     fun openCollectionSettings(id: String?) {
         view.context.startActivity(android.content.Intent(view.context, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_COLLECTION, id))
     }
+    fun onJump(i: Int) {
+        haptics.perform(Haptic.Tick)
+        scope.launch { glideTo(pageFor(i)) }
+    }
+    var barDragPages by remember { mutableFloatStateOf(0f) }
 
     // ── App space (Orbit): tapping a bubble with shortcuts opens its orbit instead of the app
     var space by remember { mutableStateOf<OpenSpace?>(null) }
@@ -434,7 +450,7 @@ fun HomeScreen(state: HomeState) {
             return
         }
         scope.launch {
-            val shortcuts = state.repo.shortcuts(app, orbitIconPx, iconBg)
+            val shortcuts = state.repo.shortcuts(app, orbitIconPx, iconBg, iconStyle = IconStyle.Default)
             if (shortcuts.isEmpty()) open(app, bounds)
             else {
                 haptics.perform(Haptic.Focus)
@@ -540,8 +556,64 @@ fun HomeScreen(state: HomeState) {
                         }
                     }
                 }
+                // Edge gesture, empty-wallpaper long press, drag reorder and swipe-to-app.
+                // Nothing here is consumed, so the pager and bubbles keep their own gestures.
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        startedAtTop = down.position.y <= topEdgePx
+                        val id = down.id
+                        val slopPx = with(density) { Spacing.s8.toPx() }
+                        var moved = false
+                        var last = down.position
+                        // held == null: the finger held still for the whole long-press time.
+                        // held == true: it moved or lifted before that.
+                        val held = withTimeoutOrNull(LONG_PRESS_MS) {
+                            while (true) {
+                                val e = awaitPointerEvent(PointerEventPass.Final)
+                                val c = e.changes.firstOrNull { it.id == id } ?: break
+                                if (!c.pressed) break
+                                last = c.position
+                                if ((c.position - down.position).getDistance() > slopPx) {
+                                    moved = true
+                                    break
+                                }
+                            }
+                            true
+                        }
+                        val at: (Offset) -> LaunchableApp? = { p ->
+                            placed.values.firstOrNull { it.second.isAttached && it.second.boundsInRoot().contains(p) }?.first
+                        }
+                        // No bubble under the finger means the press landed on the wallpaper.
+                        val from = at(down.position)
+                        val target = at(last)
+                        when {
+                            held == null && from == null && settings.wallpaperLongPress ->
+                                view.context.startActivity(Intent(view.context, SettingsActivity::class.java))
+                            settings.dragReorder && held == true && moved && from != null && target != null && from.key != target.key -> {
+                                settings.moveApp(apps, from, target)
+                                haptics.perform(Haptic.Confirm)
+                            }
+                            settings.swipeToAction && held == true && moved && from != null && target != null && from.key != target.key &&
+                                kotlin.math.abs(last.x - down.position.x) > kotlin.math.abs(last.y - down.position.y) * 2f -> {
+                                scope.launch {
+                                    // Quick actions never get themed; the orbit shows the app's own icon.
+                                    val shortcuts = state.repo.shortcuts(target, orbitIconPx, iconBg, iconStyle = IconStyle.Default)
+                                    if (shortcuts.isEmpty()) open(target, null) else shortcuts.first().open(null)
+                                }
+                                haptics.perform(Haptic.Confirm)
+                            }
+                        }
+                    }
+                }
         ) {
-            PagerWallpaper(pages, position, moving = settings.movingWallpaper) { pager.currentPage + pager.currentPageOffsetFraction - startPage + scrollBase }
+            PagerWallpaper(
+                pages = pages,
+                position = position,
+                motion = settings.wallpaperMotion,
+                custom = rememberCustomWallpaper(settings.customWallpaperUri),
+                scroll = { pager.currentPage + pager.currentPageOffsetFraction - startPage + scrollBase },
+            )
             // Pool: the table fades in over the wallpaper, under the bubbles, as the pinch closes
             if (tableBehind) PoolTableArt(stage)
             // The pages run under the category bar (and blur as they go under it: edgeBlur)
@@ -579,7 +651,7 @@ fun HomeScreen(state: HomeState) {
                     items = Category.withCollections(settings.collections).map {
                         CategoryItem(it.label, it.icon, if (it == Category.Unread) notices.size else null, visible = it in pages)
                     },
-                    position = position,
+                    position = { position() + barDragPages },
                     onSelect = { i ->
                         if (pageFor(i) != pager.currentPage) {
                             haptics.perform(Haptic.Tick)
@@ -588,6 +660,27 @@ fun HomeScreen(state: HomeState) {
                         scope.launch { glideTo(pageFor(i)) }
                     },
                     // First arrival: the chips pop in one by one after the bubbles land
+                    modifier = Modifier.pointerInput(settings.topBarSwipe, pages.size) {
+                        if (!settings.topBarSwipe) return@pointerInput
+                        val stepPx = with(density) { (Spacing.s32 * 2).toPx() }
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            var dx = 0f
+                            while (true) {
+                                val e = awaitPointerEvent(PointerEventPass.Initial)
+                                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!c.pressed) break
+                                dx = c.position.x - down.position.x
+                                barDragPages = dx / stepPx
+                                }
+                                val steps = barDragPages.toInt()
+                                if (steps != 0) {
+                                val current = position().roundToInt().mod(pages.size.coerceAtLeast(1))
+                                onJump((current + steps).mod(pages.size.coerceAtLeast(1)))
+                                }
+                                barDragPages = 0f
+                        }
+                    },
                     entrance = if (arriving) { i -> pop(arrival.clock.value - ArrivalTiming.CHIPS - i * ArrivalTiming.CHIP) } else null,
                 )
             }
@@ -659,6 +752,7 @@ fun HomeScreen(state: HomeState) {
 
 /** How far the pinch reading can drop (the bubbles stop shrinking at size/poolPinch). */
 private const val PINCH_FLOOR = 0.5f
+private const val LONG_PRESS_MS = 500L
 
 /** Pages in the looping category pager (a long run that starts in the middle). */
 private const val LOOPS = 1000
@@ -668,9 +762,26 @@ private const val LOOPS = 1000
  * swipe ([position], looping), and the waves and bokeh move with [scroll] (pages from the start).
  */
 @Composable
-private fun PagerWallpaper(pages: List<Category>, position: () -> Float, moving: Boolean, scroll: () -> Float) {
+private fun PagerWallpaper(pages: List<Category>, position: () -> Float, motion: WallpaperMotion, scroll: () -> Float, custom: ImageBitmap?) {
+    val custom = custom
+    if (custom != null) {
+        // A picked photo has no wave, but still tracks page swipes unless held Still. Scaled a
+        // little so the parallax shift never reveals an edge.
+        Image(
+            custom, contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                if (motion != WallpaperMotion.Still) {
+                    translationX = -scroll() * size.width * 0.008f
+                    scaleX = 1.2f
+                    scaleY = 1.2f
+                }
+            },
+        )
+        return
+    }
     val vita = Phone2.vita
     val gradients = remember(vita, pages) { pages.map { it.wallpaper(vita) } }
+    val still = motion == WallpaperMotion.Still
     VitaWallpaper(
         colors = {
             val p = position()
@@ -680,8 +791,8 @@ private fun PagerWallpaper(pages: List<Category>, position: () -> Float, moving:
             val b = gradients[(i + 1) % gradients.size]
             GradientPair(lerp(a.start, b.start, f), lerp(a.end, b.end, f))
         },
-        scroll = scroll,
-        moving = moving,
+        scroll = if (still) ({ 0f }) else scroll,
+        moving = motion == WallpaperMotion.Drift,
         modifier = Modifier.fillMaxSize(),
     )
 }

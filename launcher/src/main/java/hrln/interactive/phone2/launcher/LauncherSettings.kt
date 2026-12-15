@@ -15,6 +15,25 @@ enum class StartOn(val label: String) { All("All"), Last("Last") }
 /** What tapping a bubble does (Settings › Apps › Tap opens). */
 enum class TapOpens(val label: String) { Shortcuts("Shortcuts"), App("App") }
 
+/** How app icons are drawn (Settings › Look › Icons). */
+enum class IconStyle(val label: String) {
+    Default("Original"),
+    Themed("Themed"),
+    Aero("Frutiger Aero"),
+    /** Icon's own dominant colour as the fill, with a white outline and an Aero gloss. */
+    Dominant("Dominant"),
+}
+
+/** How the wallpaper behaves while you swipe between pages (Settings › Look › Wallpaper motion). */
+enum class WallpaperMotion(val label: String) {
+    /** Ambient wave drift plus following page swipes (the default). */
+    Drift("Drift"),
+    /** Only follows page swipes left and right, no ambient drift. */
+    Parallax("Follow"),
+    /** Fully fixed: no drift and no parallax. */
+    Still("Still"),
+}
+
 /**
  * The launcher's settings (design/specs/settings.md), kept in SharedPreferences and exposed as
  * Compose state, so Home picks up a change made in [SettingsActivity] as soon as you come back.
@@ -27,11 +46,28 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     var tapOpens by pref(TapOpens.Shortcuts, "tapOpens") { TapOpens.valueOf(it) }
     var pullToSearch by pref(true, "pullToSearch")
     var searchMode by pref(SearchMode.Auto, "searchMode") { SearchMode.valueOf(it) }
-    var movingWallpaper by pref(true, "movingWallpaper")
+    /** Ambient drift, follow page swipes, or fully still. */
+    var wallpaperMotion by pref(WallpaperMotion.Drift, "wallpaperMotion") { WallpaperMotion.valueOf(it) }
     /** Tilt shine: the bubbles' reflection follows the phone's tilt (motion sensors, no permission). */
     var tiltShine by pref(true, "tiltShine")
     var haptics by pref(HapticLevel.Subtle, "haptics") { HapticLevel.valueOf(it) }
     var badges by pref(true, "badges")
+
+    /** A user-picked home wallpaper URI; empty means the built-in Vita wave. */
+    var customWallpaperUri by pref("", "customWallpaperUri")
+
+    /** Original, themed to the launcher's accent, or themed with a Frutiger Aero gloss. */
+    var iconStyle by pref(IconStyle.Default, "iconStyle") { IconStyle.valueOf(it) }
+
+    /** Gestures (Settings › Gestures), each independently switchable. */
+    var searchFromTop by pref(true, "searchFromTop")
+    var wallpaperLongPress by pref(true, "wallpaperLongPress")
+    var topBarSwipe by pref(true, "topBarSwipe")
+    var dragReorder by pref(false, "dragReorder")
+    var swipeToAction by pref(false, "swipeToAction")
+
+    /** Saved bubble order, by app key, comma separated. */
+    var appOrder by pref("", "appOrder")
 
     /** The id the system gave phone2's matched home wallpaper (HomeWallpaper), or -1. */
     var wallpaperId by pref(-1, "wallpaperId") { it.toInt() }
@@ -146,6 +182,25 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
                 prefs.edit { putStringSet(key, value.map { if (it is Enum<*>) it.name else it.toString() }.toSet()) }
             }
         }
+
+    /** Applies saved reorders to [apps]: known keys first in their saved order, new apps after. */
+    fun ordered(apps: List<LaunchableApp>): List<LaunchableApp> {
+        val rank = parseOrder(appOrder)
+        if (rank.isEmpty()) return apps
+        return apps.sortedWith(compareBy({ rank[it.key] ?: rank.size }, { it.label.lowercase() }))
+    }
+
+    fun moveApp(apps: List<LaunchableApp>, from: LaunchableApp, to: LaunchableApp) {
+        val keys = ordered(apps).map { it.key }.toMutableList()
+        val i = keys.indexOf(from.key)
+        val j = keys.indexOf(to.key)
+        if (i < 0 || j < 0 || i == j) return
+        keys.add(j, keys.removeAt(i))
+        appOrder = keys.joinToString(",")
+    }
+
+    private fun parseOrder(value: String): Map<String, Int> =
+        if (value.isEmpty()) emptyMap() else value.split(',').mapIndexed { i, k -> k to i }.toMap()
 
     companion object {
         const val NO_SPACE = "-"

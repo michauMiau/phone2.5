@@ -35,3 +35,15 @@ with the same key as the installed one, so keep the keystore and its passwords b
 
 Open `design/phone2.fig` in OpenPencil. Tokens in `design/tokens/` are mirrored in
 `designsystem/`; see [`design/README.md`](design/README.md).
+
+## Customization
+
+Settings › Look and feel holds the wallpaper picker, the ambient-drift switch and the icon style
+(Original, Themed, Frutiger Aero). Settings › Gestures holds the five gesture switches. Saved bubble
+order lives in the same preferences as everything else. See [`CHANGELOG.md`](CHANGELOG.md) for the
+full list of changes in this fork.
+
+## Performance
+
+The wallpaper's drifting specks are canvas draws, not a per-pixel shader loop, and the ambient drift
+is capped at 30 fps so high-refresh screens don't repaint the full-screen shader on every UI frame.
