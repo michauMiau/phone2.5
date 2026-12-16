@@ -162,8 +162,7 @@ fun Bubble(
         label = "bubble press",
     )
     val ring by animateFloatAsState(if (selected) 1f else 0f, motion.spring.bouncy.spec(), label = "bubble ring")
-    // Landscape: the face turns a quarter turn on the firm spring; the glass, rim and badge stay put
-    val faceTurn by animateFloatAsState(LocalFaceRotation.current, motion.spring.firm.spec(), label = "face turn")
+    // The rotation is already animated once by Home; all faces use that same angle
 
     Box(
         modifier
@@ -189,7 +188,7 @@ fun Bubble(
                     .border(Size.focusRing, vita.accent, ringShape),
             )
         }
-        BubbleGlass(face, Modifier.fillMaxSize(), circle, faceTurn)
+        BubbleGlass(face, Modifier.fillMaxSize(), circle, LocalFaceRotation.current)
         // Badge: 26 at x d−24, y −2
         AnimatedVisibility(
             visible = badge > 0,
@@ -250,7 +249,7 @@ fun PoolBall(face: SphereFace, modifier: Modifier = Modifier) {
     val d = Size.bubble
     val tilt = LocalTilt.current
     val bounce = Phone2.pool.cushionEdge
-    val faceTurn by animateFloatAsState(LocalFaceRotation.current, Phone2.motion.spring.firm.spec(), label = "face turn")
+    val faceTurn = LocalFaceRotation.current
     Box(modifier.requiredSize(d).clip(CircleShape)) {
         Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn }) { Face(face, d, glyphRatio = 0.48f) }
         Box(Modifier.matchParentSize().ballLight(tilt, bounce))
@@ -334,7 +333,7 @@ fun NewTag(modifier: Modifier = Modifier) {
  */
 @Composable
 fun Sphere(face: SphereFace, size: Dp, modifier: Modifier = Modifier, drop: androidx.compose.ui.graphics.Color = vita.shadow.bubble, circle: IconCircle? = null) {
-    val faceTurn by animateFloatAsState(LocalFaceRotation.current, Phone2.motion.spring.firm.spec(), label = "face turn")
+    val faceTurn = LocalFaceRotation.current
     Box(
         modifier
             .size(size)

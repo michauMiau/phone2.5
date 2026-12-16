@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -493,7 +494,11 @@ fun HomeScreen(state: HomeState) {
 
     // Landscape: the activity stays portrait, so every icon face under Home turns a quarter turn
     // with the device while the grid, bar and page dots keep their exact spots
-    androidx.compose.runtime.CompositionLocalProvider(LocalFaceRotation provides rememberDeviceTurn()) {
+    // One shared spring drives every face, so the 84 bubbles rotate in lockstep instead of each
+    // running its own animation and starting on a different frame.
+    val turnTarget = rememberDeviceTurn()
+    val turn by animateFloatAsState(turnTarget, motion.spring.firm.spec(), label = "icon turn")
+    androidx.compose.runtime.CompositionLocalProvider(LocalFaceRotation provides turn) {
     Box(Modifier.fillMaxSize().background(vita.sheet)) {
         // The notifications live on black under the card
         if (sheetShown.value > 0f) {
