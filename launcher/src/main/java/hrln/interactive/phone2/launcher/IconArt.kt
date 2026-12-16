@@ -13,7 +13,7 @@ import hrln.interactive.phone2.designsystem.components.SphereFace
  * chosen colour and adds [reflection]'s gloss.
  */
 fun iconFace(app: LaunchableApp, style: IconStyle, aero: Color, reflection: Float, accent: Color, materialYou: Boolean = false): SphereFace {
-    val themed = app.mono ?: app.icon
+    val themed = app.mono ?: app.front
     val tint = when (style) {
         IconStyle.Dominant, IconStyle.Mixed -> app.dominant
         IconStyle.Aero -> aero
@@ -47,7 +47,8 @@ fun systemAccent(context: Context): Color? {
     val theme = context.resources.newTheme()
     theme.applyStyle(android.R.style.Theme_DeviceDefault_Light, true)
     val tv = TypedValue()
-    return if (theme.resolveAttribute(android.R.attr.colorAccent, tv, true)) Color(tv.data) else null
+    return if (theme.resolveAttribute(android.R.attr.colorAccent, tv, true))
+        Color(0xFF000000.toInt() or tv.data) else null
 }
 
 /** The Aero colour swatches (design/specs/icons.md › Aero controls). */

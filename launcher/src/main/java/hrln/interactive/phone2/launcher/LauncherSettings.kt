@@ -214,7 +214,10 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
         const val NO_SPACE = "-"
         @Volatile private var instance: LauncherSettings? = null
         fun get(context: Context): LauncherSettings = instance ?: synchronized(this) {
-            instance ?: LauncherSettings(context.applicationContext.getSharedPreferences("launcher_settings", Context.MODE_PRIVATE)).also { instance = it }
+            instance ?: LauncherSettings(context.applicationContext.getSharedPreferences("launcher_settings", Context.MODE_PRIVATE)).also {
+                if ((it.aeroColor ushr 24) == 0) it.aeroColor = 0xFF2563FF.toInt()
+                instance = it
+            }
         }
     }
 }

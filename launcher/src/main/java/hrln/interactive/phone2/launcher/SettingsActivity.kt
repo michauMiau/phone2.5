@@ -546,7 +546,7 @@ private fun LazyListScope.icons(settings: LauncherSettings, apps: List<Launchabl
                 Toggle(settings.materialYouIcons, { settings.materialYouIcons = it })
             }
             SettingsRow("Tint", divider = true) {
-                BasicText("System accent on monochrome shape", style = Phone2.type.vita.body.copy(color = Phone2.vita.mute))
+                BasicText("System accent on icon shape", style = Phone2.type.vita.body.copy(color = Phone2.vita.mute))
             }
         }
     }
@@ -585,11 +585,11 @@ private fun LazyListScope.icons(settings: LauncherSettings, apps: List<Launchabl
                 }
                 SettingsRow("Colour hex", divider = true) {
                     var hex by remember(settings.aeroColor) {
-                        mutableStateOf("#" + Integer.toHexString(settings.aeroColor).uppercase().padStart(8, '0'))
+                        mutableStateOf("#" + Integer.toHexString(settings.aeroColor and 0xFFFFFF).uppercase().padStart(6, '0'))
                     }
                     SettingsTextField(
-                        hex, { v -> hex = v; runCatching { android.graphics.Color.parseColor(v) }.getOrNull()?.let { settings.aeroColor = it } },
-                        placeholder = "#RRGGBB", maxLength = 9, modifier = Modifier.weight(1f),
+                        hex, { v -> hex = v; runCatching { android.graphics.Color.parseColor(v) }.getOrNull()?.let { settings.aeroColor = 0xFF000000.toInt() or it } },
+                        placeholder = "#RRGGBB", maxLength = 7, modifier = Modifier.weight(1f),
                         words = false,
                     )
                 }

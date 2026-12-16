@@ -259,7 +259,20 @@ private fun Drawable.monoMask(px: Int): ImageBitmap? {
     val inset = px / 4
     m.setBounds(Rect(-inset, -inset, px + inset, px + inset))
     m.draw(Canvas(bmp))
+    // Some adaptive icons make their monochrome layer a solid disc. Tinting that gives a blank
+    // circle instead of an icon, so treat it as absent and use the foreground's glyph instead.
+    if (!bmp.hasIconDetail()) return null
     return bmp.asImageBitmap()
+}
+
+/** A mask has detail when a good part of it is transparent, so tinting leaves a visible glyph. */
+private fun Bitmap.hasIconDetail(): Boolean {
+    val small = Bitmap.createScaledBitmap(this, 16, 16, true)
+    var opaque = 0
+    for (y in 0 until 16) for (x in 0 until 16) {
+        if ((small.getPixel(x, y) ushr 24) > 128) opaque++
+    }
+    return opaque < 205
 }
 
 /** The icon's foreground on transparency: the adaptive foreground layer full-bleed, or a legacy icon at 70%. */
