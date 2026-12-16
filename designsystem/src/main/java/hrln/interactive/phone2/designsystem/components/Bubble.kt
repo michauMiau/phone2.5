@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +80,13 @@ sealed interface SphereFace {
  * 70%). It replaces the sphere's white `vita/rim` background, so transparency shows the wallpaper.
  */
 data class IconCircle(val color: Color, val transparency: Float, val blur: Float, val frost: Float)
+
+/**
+ * How far every icon face is turned, in degrees (launcher/Orientation.kt): Home locks portrait and
+ * turns the faces a quarter turn when the device lies in landscape, so the icons read upright
+ * without the grid moving. Zero in portrait; every face under HomeScreen reads this.
+ */
+val LocalFaceRotation = staticCompositionLocalOf { 0f }
 
 @Composable
 private fun BoxScope.Face(face: SphereFace, d: Dp, glyphRatio: Float) {
@@ -154,6 +162,8 @@ fun Bubble(
         label = "bubble press",
     )
     val ring by animateFloatAsState(if (selected) 1f else 0f, motion.spring.bouncy.spec(), label = "bubble ring")
+    // Landscape: the face turns a quarter turn on the firm spring; the glass, rim and badge stay put
+    val faceTurn by animateFloatAsState(LocalFaceRotation.current, motion.spring.firm.spec(), label = "face turn")
 
     Box(
         modifier
@@ -179,7 +189,7 @@ fun Bubble(
                     .border(Size.focusRing, vita.accent, ringShape),
             )
         }
-        BubbleGlass(face, Modifier.fillMaxSize(), circle)
+        BubbleGlass(face, Modifier.fillMaxSize(), circle, faceTurn)
         // Badge: 26 at x d−24, y −2
         AnimatedVisibility(
             visible = badge > 0,
@@ -195,7 +205,7 @@ fun Bubble(
 
 /** The bubble's glass sphere itself, without its states or touch handling. */
 @Composable
-private fun BubbleGlass(face: SphereFace, modifier: Modifier, circle: IconCircle? = null) {
+private fun BubbleGlass(face: SphereFace, modifier: Modifier, circle: IconCircle? = null, faceTurn: Float = 0f) {
     val d = Size.bubble
     Box(
         modifier
@@ -204,7 +214,8 @@ private fun BubbleGlass(face: SphereFace, modifier: Modifier, circle: IconCircle
     ) {
         // The icon's circle replaces the white rim background when the style draws one
         if (circle == null) Box(Modifier.matchParentSize().background(vita.rim)) else IconDisc(circle)
-        Face(face, d, glyphRatio = 0.48f)
+        // The face turns as one (landscape), inside the round clip; the gloss and rim stay still
+        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn }) { Face(face, d, glyphRatio = 0.48f) }
         Box(Modifier.matchParentSize().sphereLights(d, vita))
         // Crescent gloss: an oval (x .2d, y .07d, .6d × .34d) that stays inside the rim; the fig's
         // .66d-wide stadium pokes past the circle at its top corners and gets cut by the clip.
@@ -239,8 +250,9 @@ fun PoolBall(face: SphereFace, modifier: Modifier = Modifier) {
     val d = Size.bubble
     val tilt = LocalTilt.current
     val bounce = Phone2.pool.cushionEdge
+    val faceTurn by animateFloatAsState(LocalFaceRotation.current, Phone2.motion.spring.firm.spec(), label = "face turn")
     Box(modifier.requiredSize(d).clip(CircleShape)) {
-        Face(face, d, glyphRatio = 0.48f)
+        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn }) { Face(face, d, glyphRatio = 0.48f) }
         Box(Modifier.matchParentSize().ballLight(tilt, bounce))
     }
 }
@@ -322,6 +334,7 @@ fun NewTag(modifier: Modifier = Modifier) {
  */
 @Composable
 fun Sphere(face: SphereFace, size: Dp, modifier: Modifier = Modifier, drop: androidx.compose.ui.graphics.Color = vita.shadow.bubble, circle: IconCircle? = null) {
+    val faceTurn by animateFloatAsState(LocalFaceRotation.current, Phone2.motion.spring.firm.spec(), label = "face turn")
     Box(
         modifier
             .size(size)
@@ -329,7 +342,7 @@ fun Sphere(face: SphereFace, size: Dp, modifier: Modifier = Modifier, drop: andr
             .clip(CircleShape),
     ) {
         if (circle == null) Box(Modifier.matchParentSize().background(vita.rim)) else IconDisc(circle)
-        Face(face, size, glyphRatio = 0.5f)
+        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn }) { Face(face, size, glyphRatio = 0.5f) }
         Box(Modifier.matchParentSize().smallSphereLights(size, vita))
         LocalTilt.current?.let { Box(Modifier.matchParentSize().tiltSpot(vita.rim, vita.light.core, it)) }
         Box(Modifier.matchParentSize().border(if (size >= Size.pillSmall) Spacing.s2 else Size.rimThin * 1.5f, vita.rim, CircleShape))

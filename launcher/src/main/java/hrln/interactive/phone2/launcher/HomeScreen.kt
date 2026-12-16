@@ -71,6 +71,7 @@ import hrln.interactive.phone2.designsystem.Size
 import hrln.interactive.phone2.designsystem.Spacing
 import hrln.interactive.phone2.designsystem.components.CategoryBar
 import hrln.interactive.phone2.designsystem.components.CategoryItem
+import hrln.interactive.phone2.designsystem.components.LocalFaceRotation
 import hrln.interactive.phone2.designsystem.components.NotificationItem
 import hrln.interactive.phone2.designsystem.components.NotificationSheet
 import hrln.interactive.phone2.designsystem.components.SphereFace
@@ -486,6 +487,10 @@ fun HomeScreen(state: HomeState) {
         )
     }
 
+    // Landscape: the activity stays portrait, so every icon face under Home turns a quarter turn
+    // with the device while the grid, bar and page dots keep their exact spots
+    val displayRotation = rememberDisplayRotation()
+    androidx.compose.runtime.CompositionLocalProvider(LocalFaceRotation provides iconFaceRotation(displayRotation)) {
     Box(Modifier.fillMaxSize().background(vita.sheet)) {
         // The notifications live on black under the card
         if (sheetShown.value > 0f) {
@@ -752,6 +757,7 @@ fun HomeScreen(state: HomeState) {
                 fade = { if (tutorialStep == 3) stage() else 0f },
             )
         }
+    }
     }
 }
 

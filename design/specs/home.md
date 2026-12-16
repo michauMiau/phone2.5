@@ -35,6 +35,9 @@ Screens are 393 × 852 dp.
   gradient. A shader on Android 13+; Android 12 keeps the older ribbon of thin lines with bokeh.
 - **Pull down to search**: pulling down from the top of the list opens the search island over a
   veil (#F1F5FF at 96%).
+- **Landscape**: Home stays portrait. Turned sideways, the icon faces turn a quarter turn on the
+  firm spring while the grid, bar and page dots keep their positions, so the icons read upright
+  without a re-layout.
 - **Under the header**: pages run up under the category bar instead of stopping at it. Bubbles
   that scroll up past the first row's place cross-fade (over 24) into a blurred copy (radius 12)
   that thins out towards the top, so they go under the bar, Unread's "12 unread · Mark all read"

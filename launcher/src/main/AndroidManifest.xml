@@ -27,6 +27,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Phone2">
 
+        <!-- Home stays portrait: landscape turns the icon faces instead of re-laying out -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -35,7 +36,7 @@
             android:stateNotNeeded="true"
             android:excludeFromRecents="true"
             android:resizeableActivity="true"
-            android:screenOrientation="unspecified"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

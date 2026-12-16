@@ -43,6 +43,12 @@
 - With *Swipe to app action* on, a mostly horizontal swipe from one bubble to another opens the
   target app's first shortcut, or the app itself when it has none. Vertical swipes still page.
 
+### Landscape
+
+- Home is locked to portrait. When the device turns sideways the icon faces turn a quarter turn on
+  the firm spring — the grid, category bar, badges and page dots keep their exact positions — so the
+  icons read upright without a re-layout. Orbit spheres, pool balls and search icons turn with them.
+
 ### Fixes
 
 - The long-press-on-wallpaper handler waited for a second pointer event before firing, which blocked
@@ -63,3 +69,6 @@
 - `launcher/.../LauncherSettings.kt` — new preferences, saved order, `ordered`/`moveApp`.
 - `launcher/.../HomeScreen.kt` — gesture handling and custom wallpaper display.
 - `launcher/.../SettingsActivity.kt` — new settings rows.
+- `launcher/.../Orientation.kt` — display rotation tracking and the icon face turn angle.
+- `designsystem/.../components/Bubble.kt` — `LocalFaceRotation`; Bubble, Sphere and PoolBall turn
+  their faces on the firm spring.
