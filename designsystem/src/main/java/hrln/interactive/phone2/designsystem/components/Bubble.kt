@@ -29,7 +29,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -85,8 +87,11 @@ data class IconCircle(val color: Color, val transparency: Float, val blur: Float
  * How far every icon face is turned, in degrees (launcher/Orientation.kt): Home locks portrait and
  * turns the faces a quarter turn when the device lies in landscape, so the icons read upright
  * without the grid moving. Zero in portrait; every face under HomeScreen reads this.
+ *
+ * The angle is a state read while drawing, like [LocalTilt]'s highlight: the spring's frames
+ * redraw each face's layer instead of recomposing Home and every bubble on it.
  */
-val LocalFaceRotation = staticCompositionLocalOf { 0f }
+val LocalFaceRotation = staticCompositionLocalOf<State<Float>> { mutableFloatStateOf(0f) }
 
 @Composable
 private fun BoxScope.Face(face: SphereFace, d: Dp, glyphRatio: Float) {
@@ -204,7 +209,7 @@ fun Bubble(
 
 /** The bubble's glass sphere itself, without its states or touch handling. */
 @Composable
-private fun BubbleGlass(face: SphereFace, modifier: Modifier, circle: IconCircle? = null, faceTurn: Float = 0f) {
+private fun BubbleGlass(face: SphereFace, modifier: Modifier, circle: IconCircle? = null, faceTurn: State<Float> = mutableFloatStateOf(0f)) {
     val d = Size.bubble
     Box(
         modifier
@@ -213,8 +218,9 @@ private fun BubbleGlass(face: SphereFace, modifier: Modifier, circle: IconCircle
     ) {
         // The icon's circle replaces the white rim background when the style draws one
         if (circle == null) Box(Modifier.matchParentSize().background(vita.rim)) else IconDisc(circle)
-        // The face turns as one (landscape), inside the round clip; the gloss and rim stay still
-        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn }) { Face(face, d, glyphRatio = 0.48f) }
+        // The face turns as one (landscape), inside the round clip; the gloss and rim stay still.
+        // The angle is read while drawing, so the spring's frames redraw this layer alone
+        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn.value }) { Face(face, d, glyphRatio = 0.48f) }
         Box(Modifier.matchParentSize().sphereLights(d, vita))
         // Crescent gloss: an oval (x .2d, y .07d, .6d × .34d) that stays inside the rim; the fig's
         // .66d-wide stadium pokes past the circle at its top corners and gets cut by the clip.
@@ -251,7 +257,7 @@ fun PoolBall(face: SphereFace, modifier: Modifier = Modifier) {
     val bounce = Phone2.pool.cushionEdge
     val faceTurn = LocalFaceRotation.current
     Box(modifier.requiredSize(d).clip(CircleShape)) {
-        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn }) { Face(face, d, glyphRatio = 0.48f) }
+        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn.value }) { Face(face, d, glyphRatio = 0.48f) }
         Box(Modifier.matchParentSize().ballLight(tilt, bounce))
     }
 }
@@ -341,7 +347,7 @@ fun Sphere(face: SphereFace, size: Dp, modifier: Modifier = Modifier, drop: andr
             .clip(CircleShape),
     ) {
         if (circle == null) Box(Modifier.matchParentSize().background(vita.rim)) else IconDisc(circle)
-        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn }) { Face(face, size, glyphRatio = 0.5f) }
+        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn.value }) { Face(face, size, glyphRatio = 0.5f) }
         Box(Modifier.matchParentSize().smallSphereLights(size, vita))
         LocalTilt.current?.let { Box(Modifier.matchParentSize().tiltSpot(vita.rim, vita.light.core, it)) }
         Box(Modifier.matchParentSize().border(if (size >= Size.pillSmall) Spacing.s2 else Size.rimThin * 1.5f, vita.rim, CircleShape))

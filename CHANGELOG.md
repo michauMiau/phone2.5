@@ -1,5 +1,12 @@
 # Changelog
 
+## Performance
+
+- The icon-face turn no longer recomposes the whole home on every animation frame. The angle is
+  provided as a `State<Float>` and read while drawing, so a spring frame only redraws each face's
+  layer. The page dots likewise live in their own composition scope, so a swipe redraws the dots
+  instead of the entire home.
+
 ## Material You icons
 
 - Every icon can now be converted to its monochrome shape tinted with the system accent, so no

@@ -497,7 +497,9 @@ fun HomeScreen(state: HomeState) {
     // One shared spring drives every face, so the 84 bubbles rotate in lockstep instead of each
     // running its own animation and starting on a different frame.
     val turnTarget = rememberDeviceTurn()
-    val turn by animateFloatAsState(turnTarget, motion.spring.firm.spec(), label = "icon turn")
+    // The angle goes to the faces as a state and is read while drawing (Bubble.kt), so the spring's
+    // frames redraw each face's layer instead of recomposing Home and every bubble on it per frame.
+    val turn = animateFloatAsState(turnTarget, motion.spring.firm.spec(), label = "icon turn")
     androidx.compose.runtime.CompositionLocalProvider(LocalFaceRotation provides turn) {
     Box(Modifier.fillMaxSize().background(vita.sheet)) {
         // The notifications live on black under the card
@@ -664,11 +666,12 @@ fun HomeScreen(state: HomeState) {
                 }
                 }
             }
-            // Dots live outside the category pager, so they stay in place when its pages slide
-            PageDots(
-                count = gridDots.count,
-                position = gridDots.position(),
-                modifier = Modifier
+            // Dots live outside the category pager, so they stay in place when its pages slide.
+            // The pager's fractional position is read inside DotsColumn, so a swipe only redraws
+            // the dots instead of recomposing the whole home every frame.
+            DotsColumn(
+                gridDots,
+                Modifier
                     .align(Alignment.CenterEnd)
                     .padding(top = header)
                     .padding(end = Spacing.s6 + Size.rimThin)
@@ -676,7 +679,6 @@ fun HomeScreen(state: HomeState) {
                         val k = gridDots.entrance() * host.chrome()
                         alpha = k; scaleY = k; transformOrigin = TransformOrigin(0.5f, 0f)
                     },
-                searchHint = true,
             )
             // The category bar slides up and away as the table comes in
             val barHide = with(density) { (statusTop + Spacing.s6 + Size.categoryBar).toPx() }
@@ -855,4 +857,16 @@ private class CardShape(private val cutPx: Float, private val radiusPx: Float) :
             RoundRect(0f, 0f, size.width, size.height - cutPx, CornerRadius.Zero, CornerRadius.Zero, r, r),
         )
     }
+}
+
+/** The page dots in their own composition scope, so the pager's fractional position only
+ * invalidates the dots instead of the whole home around them. */
+@Composable
+private fun DotsColumn(dots: GridDots, modifier: Modifier) {
+    PageDots(
+        count = dots.count,
+        position = dots.position(),
+        modifier = modifier,
+        searchHint = true,
+    )
 }
