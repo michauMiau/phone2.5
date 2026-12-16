@@ -188,6 +188,14 @@ private fun LazyListScope.header(title: String, back: (() -> Unit)?, backLabel: 
 private fun LazyListScope.root(settings: LauncherSettings, apps: List<LaunchableApp>, open: (SettingsPage) -> Unit, edit: (String) -> Unit, onDone: () -> Unit) {
     header("Settings", back = onDone, backLabel = "Home")
     item {
+        SettingsGroup("Icons") {
+            SettingsRow("Customise icons", onClick = { open(SettingsPage.Icons) }) {
+                NewBadge()
+                Disclosure(settings.iconStyle.label)
+            }
+        }
+    }
+    item {
         SettingsGroup("Home") {
             SettingsRow("Start on") {
                 Segmented(StartOn.entries, settings.startOn, { settings.startOn = it }, { it.label })
@@ -243,20 +251,12 @@ private fun LazyListScope.root(settings: LauncherSettings, apps: List<Launchable
                 NewBadge()
                 Segmented(WallpaperMotion.entries, settings.wallpaperMotion, { settings.wallpaperMotion = it }, { it.label })
             }
-            SettingsRow("Icons", divider = true) {
-                NewBadge()
-                Segmented(IconStyle.entries, settings.iconStyle, { settings.iconStyle = it }, { it.label })
-            }
             SettingsRow("Haptics", divider = true) {
                 Segmented(HapticLevel.entries, settings.haptics, { settings.haptics = it }, { it.label })
             }
             TiltRows(settings)
             SettingsRow("Badges", divider = true) {
                 Toggle(settings.badges, { settings.badges = it })
-            }
-            SettingsRow("Icons", divider = true, onClick = { open(SettingsPage.Icons) }) {
-                NewBadge()
-                Disclosure()
             }
             WallpaperRow(settings)
         }
@@ -520,6 +520,24 @@ private fun LazyListScope.collection(settings: LauncherSettings, c: AppCollectio
  */
 private fun LazyListScope.icons(settings: LauncherSettings, apps: List<LaunchableApp>, back: () -> Unit) {
     header("Icons", back)
+    item {
+        val context = LocalContext.current
+        val accent = systemAccent(context) ?: Phone2.vita.accent
+        SettingsGroup("Preview") {
+            Row(Modifier.fillMaxWidth().padding(Spacing.s12), horizontalArrangement = Arrangement.Center) {
+                val app = apps.firstOrNull()
+                if (app == null) {
+                    BasicText("No apps to preview", style = Phone2.type.vita.body.copy(color = Phone2.vita.mute))
+                } else {
+                    Sphere(
+                        face = iconFace(app, settings.iconStyle, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons),
+                        size = Size.sphereHero,
+                        circle = iconCircle(app, settings.iconStyle, Phone2.vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost),
+                    )
+                }
+            }
+        }
+    }
     item { IconsPreview(settings, apps) }
     item {
         SettingsGroup("Material You") {
