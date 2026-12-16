@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -33,7 +32,6 @@ import hrln.interactive.phone2.designsystem.rememberHaptics
 import hrln.interactive.phone2.designsystem.Size
 import hrln.interactive.phone2.designsystem.Spacing
 import hrln.interactive.phone2.designsystem.components.Bubble
-import hrln.interactive.phone2.designsystem.components.PageDots
 import hrln.interactive.phone2.designsystem.components.SphereFace
 import hrln.interactive.phone2.designsystem.components.IconCircle
 import hrln.interactive.phone2.designsystem.components.edgeBlur
@@ -64,6 +62,25 @@ class BubbleHost(
     val onPlaced: (slot: Any, app: LaunchableApp, at: LayoutCoordinates?) -> Unit = { _, _, _ -> },
 )
 
+/**
+ * The grid's page dots, reported by [HoneycombPager]: [count] vertical pages, [position] is the
+ * pager's fractional page and [entrance] is the first arrival's fade for the dots (1 when there's
+ * no arrival). Both are read while drawing.
+ */
+class GridDots(val count: Int = 0, val position: () -> Float = { 0f }, val entrance: () -> Float = { 1f })
+
+/**
+ * How many grid rows fit below [top] and above [bottom] in a window [width] × [height]: rows
+ * alternate 3 and 2 bubbles, 100 apart, with a bubble plus its tag overhang to clear. The longer
+ * edge is measured as the height — in landscape that's the portrait height — so a phone that
+ * turns sideways keeps the same rows, and the same slots for every bubble, as it had upright.
+ */
+fun gridRows(top: Dp, bottom: Dp, width: Dp, height: Dp): Int {
+    val tagOverhang = Spacing.s8
+    val fit = (maxOf(height, width) - top - bottom - Size.bubble - tagOverhang) / Size.bubbleRowPitch
+    return (floor(fit).toInt() + 1).coerceAtLeast(1)
+}
+
 /** Rows alternate 3 and 2 bubbles. */
 private fun appsFor(rows: Int) = (0 until rows).sumOf { if (it % 2 == 0) 3 else 2 }
 
@@ -81,12 +98,18 @@ fun HoneycombPager(
     bottom: Dp,
     header: Dp,
     modifier: Modifier = Modifier,
+    /**
+     * Reports the dots of the page showing, so Home can draw them outside the category pager and
+     * they stay in place when its pages slide sideways. [GridDots.position] and [GridDots.entrance]
+     * are read while drawing, so the dots stay live without recomposing.
+     */
+    onDots: (GridDots) -> Unit,
 ) {
     val arrival = LocalArrival.current
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val tagOverhang = Spacing.s8
-        val fit = (maxHeight - top - bottom - Size.bubble - tagOverhang) / Size.bubbleRowPitch
-        val rows = (floor(fit).toInt() + 1).coerceAtLeast(1)
+        // The grid doesn't reflow when the phone turns: the rows come from the longer edge, so
+        // every bubble keeps its slot whatever way it's held
+        val rows = gridRows(top, bottom, maxWidth, maxHeight)
         val pages = remember(apps, rows) { apps.chunked(appsFor(rows)) }
         // Scrolling down past the last page loops to the first: a copy of page 0 follows the last
         // page, and landing on it jumps back to the real one, even with a single page. Up from the
@@ -137,21 +160,19 @@ fun HoneycombPager(
                 }
             }
         }
-        PageDots(
-            count = pages.size,
-            position = pager.currentPage + pager.currentPageOffsetFraction,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                // Centred on the page below the category bar
-                .padding(top = header)
-                .padding(end = Spacing.s6 + Size.rimThin)
-                .graphicsLayer {
-                    // First arrival: the dots grow in down the edge last
-                    val k = if (arrival == null) 1f else ((arrival.clock.value - ArrivalTiming.DOTS) / ArrivalTiming.FALL).coerceIn(0f, 1f)
-                    alpha = k * host.chrome(); scaleY = k; transformOrigin = TransformOrigin(0.5f, 0f)
-                },
-            searchHint = true,
-        )
+        // The dots are drawn by Home outside the category pager, so they stay in place when its
+        // pages slide sideways; report what they need as the page count changes
+        LaunchedEffect(pager, pages.size, arrival) {
+            snapshotFlow { pages.size }.collect { size ->
+                onDots(
+                    GridDots(
+                        count = size,
+                        position = { pager.currentPage + pager.currentPageOffsetFraction },
+                        entrance = if (arrival == null) ({ 1f }) else ({ ((arrival.clock.value - ArrivalTiming.DOTS) / ArrivalTiming.FALL).coerceIn(0f, 1f) }),
+                    ),
+                )
+            }
+        }
     }
 }
 

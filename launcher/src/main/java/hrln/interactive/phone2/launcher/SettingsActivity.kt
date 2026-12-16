@@ -254,7 +254,10 @@ private fun LazyListScope.root(settings: LauncherSettings, apps: List<Launchable
             SettingsRow("Badges", divider = true) {
                 Toggle(settings.badges, { settings.badges = it })
             }
-            SettingsRow("Icons", divider = true, onClick = { open(SettingsPage.Icons) }) { Disclosure() }
+            SettingsRow("Icons", divider = true, onClick = { open(SettingsPage.Icons) }) {
+                NewBadge()
+                Disclosure()
+            }
             WallpaperRow(settings)
         }
     }

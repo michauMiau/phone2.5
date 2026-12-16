@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.pager.HorizontalPager
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.lerp
@@ -74,6 +76,7 @@ import hrln.interactive.phone2.designsystem.components.CategoryItem
 import hrln.interactive.phone2.designsystem.components.LocalFaceRotation
 import hrln.interactive.phone2.designsystem.components.NotificationItem
 import hrln.interactive.phone2.designsystem.components.NotificationSheet
+import hrln.interactive.phone2.designsystem.components.PageDots
 import hrln.interactive.phone2.designsystem.components.SphereFace
 import hrln.interactive.phone2.designsystem.components.VitaWallpaper
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -467,6 +470,7 @@ fun HomeScreen(state: HomeState) {
         spaceOpen = true
     }
     // The themed style's tint: the system's Material You accent, or the token's when there is none
+    var gridDots by remember { mutableStateOf(GridDots()) }
     val accent = remember { systemAccent(view.context) ?: vita.accent }
     val host = remember(state, actionBrush, settings.iconStyle, settings.aeroColor, settings.aeroReflection, settings.circleTransparency, settings.circleBlur, settings.circleFrost, accent) {
         BubbleHost(
@@ -489,8 +493,7 @@ fun HomeScreen(state: HomeState) {
 
     // Landscape: the activity stays portrait, so every icon face under Home turns a quarter turn
     // with the device while the grid, bar and page dots keep their exact spots
-    val displayRotation = rememberDisplayRotation()
-    androidx.compose.runtime.CompositionLocalProvider(LocalFaceRotation provides iconFaceRotation(displayRotation)) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalFaceRotation provides rememberDeviceTurn()) {
     Box(Modifier.fillMaxSize().background(vita.sheet)) {
         // The notifications live on black under the card
         if (sheetShown.value > 0f) {
@@ -639,7 +642,7 @@ fun HomeScreen(state: HomeState) {
             ) { page ->
                 androidx.compose.runtime.CompositionLocalProvider(LocalArrival provides if (arriving) arrival else null) {
                 when (val c = pages[page.mod(pages.size)]) {
-                    Category.All -> AllPage(gridApps, host, header, navBottom)
+                    Category.All -> AllPage(gridApps, host, header, navBottom) { gridDots = it }
                     Category.Unread -> UnreadPage(
                         apps = notices.map { it.packageName }.distinct().mapNotNull { appsByPackage[it]?.firstOrNull() },
                         unread = notices.size,
@@ -647,12 +650,29 @@ fun HomeScreen(state: HomeState) {
                         header = header,
                         reserved = sheetHeight,
                         onMarkAllRead = { haptics.perform(Haptic.Confirm); state.notifications.markAllRead() },
+                        onDots = { gridDots = it },
                     )
-                    is Category.OfSpace -> SpacePage(c.space, gridApps.filter { it.space == c.space }, host, header, navBottom)
-                    is Category.OfCollection -> CollectionPage(settings.collection(c.id), gridApps, host, header, navBottom) { openCollectionSettings(c.id) }
+                    is Category.OfSpace -> SpacePage(c.space, gridApps.filter { it.space == c.space }, host, header, navBottom) { gridDots = it }
+                    is Category.OfCollection -> CollectionPage(
+                        settings.collection(c.id), gridApps, host, header, navBottom, { openCollectionSettings(c.id) }
+                    ) { gridDots = it }
                 }
                 }
             }
+            // Dots live outside the category pager, so they stay in place when its pages slide
+            PageDots(
+                count = gridDots.count,
+                position = gridDots.position(),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(top = header)
+                    .padding(end = Spacing.s6 + Size.rimThin)
+                    .graphicsLayer {
+                        val k = gridDots.entrance() * host.chrome()
+                        alpha = k; scaleY = k; transformOrigin = TransformOrigin(0.5f, 0f)
+                    },
+                searchHint = true,
+            )
             // The category bar slides up and away as the table comes in
             val barHide = with(density) { (statusTop + Spacing.s6 + Size.categoryBar).toPx() }
             Column(Modifier.fillMaxWidth().graphicsLayer { val k = stage(); translationY = -barHide * k; alpha = 1f - k }) {

@@ -1,47 +1,54 @@
 package hrln.interactive.phone2.launcher
 
 import android.content.Context
-import android.hardware.display.DisplayManager
-import android.view.Surface
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
+import kotlin.math.abs
 
 /**
- * The display's physical rotation, live: the activity is locked to portrait, so the configuration
- * never changes, but the display still turns with the device and [DisplayManager.DisplayListener]
- * reports every turn.
+ * Which way the phone is held, as degrees of face rotation. The activity is locked to portrait so
+ * the grid never re-lays out; the accelerometer reports the physical turn the locked display
+ * cannot. Event-driven: a sensor listener fires on change, there is no polling loop.
  */
-@Composable
-fun rememberDisplayRotation(): Int {
-    val view = LocalView.current
-    var rotation by remember { mutableIntStateOf(view.display?.rotation ?: Surface.ROTATION_0) }
-    val manager = remember(view) { view.context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager }
-    DisposableEffect(manager, view) {
-        val listener = object : DisplayManager.DisplayListener {
-            override fun onDisplayAdded(displayId: Int) = Unit
-            override fun onDisplayRemoved(displayId: Int) = Unit
-            override fun onDisplayChanged(displayId: Int) {
-                rotation = view.display?.rotation ?: Surface.ROTATION_0
-            }
-        }
-        manager.registerDisplayListener(listener, null)
-        onDispose { manager.unregisterDisplayListener(listener) }
-    }
-    return rotation
+internal fun deviceTurn(x: Float, y: Float): Float = when {
+    abs(x) > abs(y) && x > 0 -> 90f
+    abs(x) > abs(y) -> -90f
+    y < 0 -> 180f
+    else -> 0f
 }
 
-/**
- * How far Home's icon faces turn (degrees) for a display rotation: a quarter turn in landscape so
- * the icons read upright while the grid keeps its portrait positions, upright in portrait and
- * upside-down portrait. Positive is clockwise, as the graphics layer's [androidx.compose.ui.graphics.drawscope.DrawScope] rotation reads.
- */
-fun iconFaceRotation(displayRotation: Int): Float = when (displayRotation) {
-    Surface.ROTATION_90 -> 90f
-    Surface.ROTATION_270 -> -90f
-    else -> 0f
+@Composable
+fun rememberDeviceTurn(): Float {
+    val context = LocalContext.current
+    var turn by remember { mutableFloatStateOf(0f) }
+    DisposableEffect(context) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val listener = object : SensorEventListener {
+            private var candidate = 0f
+            private var stable = 0
+            override fun onSensorChanged(event: SensorEvent) {
+                val x = event.values[0]
+                val y = event.values[1]
+                if (abs(x) < 3f && abs(y) < 3f) return
+                val next = deviceTurn(x, y)
+                stable = if (next == candidate) stable + 1 else 0
+                candidate = next
+                if (stable == 3) turn = next
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose { manager.unregisterListener(listener) }
+    }
+    return turn
 }

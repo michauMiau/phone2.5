@@ -39,9 +39,9 @@ import hrln.interactive.phone2.designsystem.components.Sphere
 
 /** All: every app. */
 @Composable
-fun AllPage(apps: List<LaunchableApp>, host: BubbleHost, header: Dp, navBottom: Dp) {
+fun AllPage(apps: List<LaunchableApp>, host: BubbleHost, header: Dp, navBottom: Dp, onDots: (GridDots) -> Unit) {
     Box(Modifier.fillMaxSize()) {
-        HoneycombPager(apps, host, top = header + Size.gridTop, bottom = navBottom, header = header)
+        HoneycombPager(apps, host, top = header + Size.gridTop, bottom = navBottom, header = header, onDots = onDots)
     }
 }
 
@@ -50,13 +50,13 @@ fun AllPage(apps: List<LaunchableApp>, host: BubbleHost, header: Dp, navBottom: 
  * page only exists while something is unread.
  */
 @Composable
-fun UnreadPage(apps: List<LaunchableApp>, unread: Int, host: BubbleHost, header: Dp, reserved: Dp, onMarkAllRead: () -> Unit) {
+fun UnreadPage(apps: List<LaunchableApp>, unread: Int, host: BubbleHost, header: Dp, reserved: Dp, onMarkAllRead: () -> Unit, onDots: (GridDots) -> Unit) {
     val vita = Phone2.vita
     val type = Phone2.type.vita
     Box(Modifier.fillMaxSize()) {
         // The grid fills the page, so the summary row goes on top of it to stay tappable; the
         // grid blurs as it scrolls up under it
-        HoneycombPager(apps, host, top = header + Size.gridTopUnread, bottom = reserved + Spacing.s20, header = header)
+        HoneycombPager(apps, host, top = header + Size.gridTopUnread, bottom = reserved + Spacing.s20, header = header, onDots = onDots)
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Spacing.s24).padding(top = header + Spacing.s14).height(Size.pillSmall),
             verticalAlignment = Alignment.CenterVertically,
@@ -75,7 +75,7 @@ fun UnreadPage(apps: List<LaunchableApp>, unread: Int, host: BubbleHost, header:
  * A space (Talk, Listen, Go, Work, Play): its apps.
  */
 @Composable
-fun SpacePage(space: Space, apps: List<LaunchableApp>, host: BubbleHost, header: Dp, navBottom: Dp) {
+fun SpacePage(space: Space, apps: List<LaunchableApp>, host: BubbleHost, header: Dp, navBottom: Dp, onDots: (GridDots) -> Unit) {
     val vita = Phone2.vita
     val type = Phone2.type.vita
     Box(Modifier.fillMaxSize()) {
@@ -87,7 +87,7 @@ fun SpacePage(space: Space, apps: List<LaunchableApp>, host: BubbleHost, header:
                 BasicText("Nothing in ${space.label} yet", style = type.label.copy(color = vita.mute))
             }
         } else {
-            HoneycombPager(apps, host, top = header + Size.gridTop, bottom = navBottom, header = header)
+            HoneycombPager(apps, host, top = header + Size.gridTop, bottom = navBottom, header = header, onDots = onDots)
         }
     }
 }
@@ -97,7 +97,7 @@ fun SpacePage(space: Space, apps: List<LaunchableApp>, host: BubbleHost, header:
  * and offers Add apps, which opens the collection in Launcher settings.
  */
 @Composable
-fun CollectionPage(collection: AppCollection?, gridApps: List<LaunchableApp>, host: BubbleHost, header: Dp, navBottom: Dp, onAddApps: () -> Unit) {
+fun CollectionPage(collection: AppCollection?, gridApps: List<LaunchableApp>, host: BubbleHost, header: Dp, navBottom: Dp, onAddApps: () -> Unit, onDots: (GridDots) -> Unit) {
     val vita = Phone2.vita
     val type = Phone2.type.vita
     val byKey = remember(gridApps) { gridApps.associateBy { it.component.flattenToString() } }
@@ -117,7 +117,7 @@ fun CollectionPage(collection: AppCollection?, gridApps: List<LaunchableApp>, ho
                 BasicText("or long-press any app › Collections", style = type.body.copy(color = vita.mute))
             }
         } else {
-            HoneycombPager(apps, host, top = header + Size.gridTop, bottom = navBottom, header = header)
+            HoneycombPager(apps, host, top = header + Size.gridTop, bottom = navBottom, header = header, onDots = onDots)
         }
     }
 }

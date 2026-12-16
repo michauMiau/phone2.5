@@ -1,5 +1,12 @@
 # Changelog
 
+## Landscape and page dots
+
+- Home stays locked to portrait, so the bubble grid never re-lays out on rotation. The icon faces
+  turn with a firm spring from accelerometer events, not from the display rotation (a locked
+  activity never gets one) and not from polling.
+- Page dots are drawn outside the category pager, so they stay in place when its pages slide.
+
 ## Icons section (merged from the model A/B run)
 
 - Settings › Icons: dedicated page with a live preview, five styles (Regular, Themed, Dominant,
