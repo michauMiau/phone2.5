@@ -472,7 +472,7 @@ fun HomeScreen(state: HomeState) {
     // The themed style's tint: the system's Material You accent, or the token's when there is none
     var gridDots by remember { mutableStateOf(GridDots()) }
     val accent = remember { systemAccent(view.context) ?: vita.accent }
-    val host = remember(state, actionBrush, settings.iconStyle, settings.aeroColor, settings.aeroReflection, settings.circleTransparency, settings.circleBlur, settings.circleFrost, accent) {
+    val host = remember(state, actionBrush, settings.iconStyle, settings.aeroColor, settings.aeroReflection, settings.circleTransparency, settings.circleBlur, settings.circleFrost, settings.materialYouIcons, accent) {
         BubbleHost(
             badge = { if (settings.badges) state.notifications.countFor(it.packageName) else 0 },
             onOpen = ::tap,
@@ -485,7 +485,7 @@ fun HomeScreen(state: HomeState) {
                 if (c == null || !rackArea.contains(home)) Offset.Zero else (c - home) * ((1f - PoolRackPack) * stage())
             },
             chrome = { 1f - stage() },
-            face = { app -> iconFace(app, settings.iconStyle, Color(settings.aeroColor), settings.aeroReflection, accent) },
+            face = { app -> iconFace(app, settings.iconStyle, Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons) },
             circle = { app -> iconCircle(app, settings.iconStyle, vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost) },
             onPlaced = { slot, app, at -> if (at == null) placed.remove(slot) else placed[slot] = app to at },
         )

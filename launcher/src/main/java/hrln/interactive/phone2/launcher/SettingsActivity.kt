@@ -522,6 +522,17 @@ private fun LazyListScope.icons(settings: LauncherSettings, apps: List<Launchabl
     header("Icons", back)
     item { IconsPreview(settings, apps) }
     item {
+        SettingsGroup("Material You") {
+            SettingsRow("Convert all icons") {
+                NewBadge()
+                Toggle(settings.materialYouIcons, { settings.materialYouIcons = it })
+            }
+            SettingsRow("Tint", divider = true) {
+                BasicText("System accent on monochrome shape", style = Phone2.type.vita.body.copy(color = Phone2.vita.mute))
+            }
+        }
+    }
+    item {
         SettingsGroup("Icon style") {
             val sample = apps.firstOrNull()
             IconStyle.entries.forEachIndexed { i, s ->
@@ -554,6 +565,16 @@ private fun LazyListScope.icons(settings: LauncherSettings, apps: List<Launchabl
                         }
                     }
                 }
+                SettingsRow("Colour hex", divider = true) {
+                    var hex by remember(settings.aeroColor) {
+                        mutableStateOf("#" + Integer.toHexString(settings.aeroColor).uppercase().padStart(8, '0'))
+                    }
+                    SettingsTextField(
+                        hex, { v -> hex = v; runCatching { android.graphics.Color.parseColor(v) }.getOrNull()?.let { settings.aeroColor = it } },
+                        placeholder = "#RRGGBB", maxLength = 9, modifier = Modifier.weight(1f),
+                        words = false,
+                    )
+                }
                 SettingsRow("Reflection", divider = true) {
                     SettingSlider(settings.aeroReflection, { settings.aeroReflection = it }, Modifier.weight(1f))
                 }
@@ -573,6 +594,17 @@ private fun LazyListScope.icons(settings: LauncherSettings, apps: List<Launchabl
             }
         }
     }
+    item {
+        SettingsRow("Reset icons", onClick = {
+            settings.materialYouIcons = true
+            settings.iconStyle = IconStyle.Regular
+            settings.aeroColor = 0xFF2563FF.toInt()
+            settings.aeroReflection = 0.7f
+            settings.circleTransparency = 1f
+            settings.circleBlur = 0f
+            settings.circleFrost = 0f
+        }) { BasicText("Defaults", style = Phone2.type.vita.body.copy(color = Phone2.vita.mute)) }
+    }
 }
 
 /** The live preview: real Home bubbles for the first five apps, drawn with the current settings. */
@@ -588,7 +620,7 @@ private fun IconsPreview(settings: LauncherSettings, apps: List<LaunchableApp>) 
         ) {
             apps.take(5).forEach { app ->
                 Bubble(
-                    face = iconFace(app, settings.iconStyle, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent),
+                    face = iconFace(app, settings.iconStyle, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons),
                     circle = iconCircle(app, settings.iconStyle, Phone2.vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost),
                     contentDescription = app.label,
                 )
@@ -605,7 +637,7 @@ private fun StylePreview(app: LaunchableApp, style: IconStyle, settings: Launche
     val fallback = Phone2.vita.accent
     val accent = remember { systemAccent(context) ?: fallback }
     Sphere(
-        face = iconFace(app, style, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent),
+        face = iconFace(app, style, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons),
         Size.sphereSmall,
         circle = iconCircle(app, style, Phone2.vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost),
     )

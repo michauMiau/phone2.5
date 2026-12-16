@@ -74,6 +74,8 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     var circleTransparency by pref(1f, "circleTransparency") { it.toFloat() }
     var circleBlur by pref(0f, "circleBlur") { it.toFloat() }
     var circleFrost by pref(0f, "circleFrost") { it.toFloat() }
+    /** Convert every icon to its monochrome shape tinted with a Material You colour. */
+    var materialYouIcons by pref(true, "materialYouIcons")
 
     /** The id the system gave phone2's matched home wallpaper (HomeWallpaper), or -1. */
     var wallpaperId by pref(-1, "wallpaperId") { it.toInt() }

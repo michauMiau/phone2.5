@@ -1,5 +1,11 @@
 # Changelog
 
+## Material You icons
+
+- Every icon can now be converted to its monochrome shape tinted with the system accent, so no
+  style is left with a black icon. On by default; the Icons page has the toggle, a hex colour field,
+  and a reset row.
+
 ## Landscape and page dots
 
 - Home stays locked to portrait, so the bubble grid never re-lays out on rotation. The icon faces
