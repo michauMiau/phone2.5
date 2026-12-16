@@ -578,7 +578,7 @@ private fun LazyListScope.icons(settings: LauncherSettings, apps: List<Launchabl
                                     .clip(CircleShape)
                                     .background(SolidColor(c))
                                     .border(if (on) Size.focusRing else Size.rimThin, if (on) Phone2.vita.accent else Phone2.vita.rim, CircleShape)
-                                    .clickable { settings.aeroColor = c.value.toInt() },
+                                    .clickable { settings.aeroColor = c.toArgb() },
                             )
                         }
                     }
