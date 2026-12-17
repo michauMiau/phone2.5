@@ -496,7 +496,8 @@ fun HomeScreen(state: HomeState) {
     // with the device while the grid, bar and page dots keep their exact spots
     // One shared spring drives every face, so the 84 bubbles rotate in lockstep instead of each
     // running its own animation and starting on a different frame.
-    val turnTarget = rememberDeviceTurn()
+    val deviceTurn = rememberDeviceTurn()
+    val turnTarget = if (settings.rotationEnabled) deviceTurn else 0f
     // The angle goes to the faces as a state and is read while drawing (Bubble.kt), so the spring's
     // frames redraw each face's layer instead of recomposing Home and every bubble on it per frame.
     val turn = animateFloatAsState(turnTarget, motion.spring.firm.spec(), label = "icon turn")

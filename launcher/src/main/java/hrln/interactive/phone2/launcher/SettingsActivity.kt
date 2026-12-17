@@ -251,6 +251,9 @@ private fun LazyListScope.root(settings: LauncherSettings, apps: List<Launchable
                 NewBadge()
                 Segmented(WallpaperMotion.entries, settings.wallpaperMotion, { settings.wallpaperMotion = it }, { it.label })
             }
+            SettingsRow("Rotate icons with device", divider = true) {
+                Toggle(settings.rotationEnabled, { settings.rotationEnabled = it })
+            }
             SettingsRow("Haptics", divider = true) {
                 Segmented(HapticLevel.entries, settings.haptics, { settings.haptics = it }, { it.label })
             }

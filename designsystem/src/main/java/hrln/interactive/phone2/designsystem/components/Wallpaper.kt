@@ -57,6 +57,14 @@ import kotlin.math.sin
  */
 @Composable
 fun VitaWallpaper(colors: () -> GradientPair, scroll: () -> Float, modifier: Modifier = Modifier, moving: Boolean = true) {
+    // A still wallpaper is a plain gradient: no full-screen shader, no sparkles, nothing to redraw.
+    if (!moving) {
+        Canvas(modifier) {
+            val g = colors()
+            drawRect(Brush.verticalGradient(listOf(g.start, g.end)))
+        }
+        return
+    }
     val drift = remember { mutableFloatStateOf(0f) }
     if (moving) {
         val loop = Phone2.motion.duration.ambient

@@ -235,6 +235,7 @@ fun PageDots(count: Int, position: Float, modifier: Modifier = Modifier, searchH
                 Modifier
                     .width(Size.pageDot)
                     .height(Size.pageDot + (Size.pageDotOn - Size.pageDot) * near)
+                    .graphicsLayer { val s = 1f + 0.25f * near; scaleX = s; scaleY = s }
                     .background(
                         androidx.compose.ui.graphics.lerp(vita.ink.copy(alpha = 0.22f), vita.accent, near),
                         CircleShape,

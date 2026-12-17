@@ -35,6 +35,7 @@ import hrln.interactive.phone2.designsystem.Size
 import hrln.interactive.phone2.designsystem.Spacing
 import hrln.interactive.phone2.designsystem.components.Bubble
 import hrln.interactive.phone2.designsystem.components.GlassPill
+import hrln.interactive.phone2.designsystem.components.LocalFaceRotation
 import hrln.interactive.phone2.designsystem.components.Sphere
 import hrln.interactive.phone2.designsystem.components.SphereFace
 import kotlinx.coroutines.coroutineScope
@@ -176,6 +177,7 @@ fun OrbitSpace(
     val type = Phone2.type.vita
     val motion = Phone2.motion
     val density = LocalDensity.current
+    val faceTurn = LocalFaceRotation.current
     val p = remember(anchor, shortcuts) { Animatable(0f) }
     val outs = remember(anchor, shortcuts) { shortcuts.map { Animatable(0f) } }
     LaunchedEffect(anchor, shortcuts, open) {
@@ -246,7 +248,10 @@ fun OrbitSpace(
                     Size.orbitSphere,
                     Modifier.clip(CircleShape).clickable(enabled = open) { onShortcut(sc, rect) },
                 )
-                GlassPill(onClick = { onShortcut(sc, rect) }, modifier = Modifier.widthIn(max = Size.orbitSpread)) {
+                GlassPill(
+                    onClick = { onShortcut(sc, rect) },
+                    modifier = Modifier.widthIn(max = Size.orbitSpread).graphicsLayer { rotationZ = faceTurn.value },
+                ) {
                     BasicText(
                         sc.label, style = type.body.copy(color = vita.ink, fontWeight = type.label.fontWeight),
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = Spacing.s8),

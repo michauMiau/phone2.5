@@ -218,14 +218,14 @@ private fun BubbleGlass(face: SphereFace, modifier: Modifier, circle: IconCircle
     ) {
         // The icon's circle replaces the white rim background when the style draws one
         if (circle == null) Box(Modifier.matchParentSize().background(vita.rim)) else IconDisc(circle)
-        // The face turns as one (landscape), inside the round clip; the gloss and rim stay still.
-        // The angle is read while drawing, so the spring's frames redraw this layer alone
-        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn.value }) { Face(face, d, glyphRatio = 0.48f) }
-        Box(Modifier.matchParentSize().sphereLights(d, vita))
-        // Crescent gloss: an oval (x .2d, y .07d, .6d × .34d) that stays inside the rim; the fig's
-        // .66d-wide stadium pokes past the circle at its top corners and gets cut by the clip.
-        // With Tilt shine on it slides as you tilt, with a pool-ball specular spot
-        Box(Modifier.matchParentSize().tiltGloss(vita.gloss, vita.rim, vita.light.core, LocalTilt.current))
+        // The face turns as one (landscape), inside the round clip; the gloss, lights and rim stay
+        // put. The angle is read while drawing, so the spring's frames redraw this layer alone.
+        // The reflection effects ride along so they turn with the icon.
+        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = faceTurn.value }) {
+            Face(face, d, glyphRatio = 0.48f)
+            Box(Modifier.matchParentSize().sphereLights(d, vita))
+            Box(Modifier.matchParentSize().tiltGloss(vita.gloss, vita.rim, vita.light.core, LocalTilt.current))
+        }
         Box(Modifier.matchParentSize().border(Size.bubbleRim, vita.rim, CircleShape))
     }
 }
