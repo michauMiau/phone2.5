@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -499,7 +500,7 @@ fun HomeScreen(state: HomeState) {
     val turnTarget = rememberDeviceTurn()
     // The angle goes to the faces as a state and is read while drawing (Bubble.kt), so the spring's
     // frames redraw each face's layer instead of recomposing Home and every bubble on it per frame.
-    val turn = animateFloatAsState(turnTarget, motion.spring.firm.spec(), label = "icon turn")
+    val turn = animateFloatAsState(turnTarget, tween<Float>(durationMillis = 200), label = "icon turn")
     androidx.compose.runtime.CompositionLocalProvider(LocalFaceRotation provides turn) {
     Box(Modifier.fillMaxSize().background(vita.sheet)) {
         // The notifications live on black under the card
