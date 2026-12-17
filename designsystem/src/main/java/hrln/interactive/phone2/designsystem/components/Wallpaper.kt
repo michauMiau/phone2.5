@@ -84,7 +84,7 @@ fun VitaWallpaper(colors: () -> GradientPair, scroll: () -> Float, modifier: Mod
 }
 
 /** The wallpaper covers the whole screen, so drawing it faster than this only burns GPU time. */
-private const val WALLPAPER_FPS = 30
+private const val WALLPAPER_FPS = 20
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
