@@ -128,7 +128,7 @@ class SettingsActivity : ComponentActivity() {
     }
 }
 
-private enum class SettingsPage { Root, Categories, Sort, Hidden, Collection, Icons }
+private enum class SettingsPage { Root, Categories, Sort, Hidden, Collection, Icons, Wallpaper }
 
 @Composable
 fun SettingsScreen(settings: LauncherSettings, repo: AppRepository, requested: String?, onRequestHandled: () -> Unit, onDone: () -> Unit) {
@@ -172,6 +172,7 @@ fun SettingsScreen(settings: LauncherSettings, repo: AppRepository, requested: S
                     SettingsPage.Sort -> sort(settings, apps, back = { page = SettingsPage.Root })
                     SettingsPage.Hidden -> hidden(settings, apps, back = { page = SettingsPage.Root })
                     SettingsPage.Icons -> icons(settings, apps, back = { page = SettingsPage.Root })
+                    SettingsPage.Wallpaper -> wallpapers(settings, back = { page = SettingsPage.Root })
                 }
             }
         }
@@ -192,6 +193,13 @@ private fun LazyListScope.root(settings: LauncherSettings, apps: List<Launchable
             SettingsRow("Customise icons", onClick = { open(SettingsPage.Icons) }) {
                 NewBadge()
                 Disclosure(settings.iconStyle.label)
+            }
+        }
+    }
+    item {
+        SettingsGroup("Wallpaper") {
+            SettingsRow("Customise wallpaper", onClick = { open(SettingsPage.Wallpaper) }) {
+                Disclosure(if (settings.customWallpaperUri.isEmpty()) "Vita" else "Custom")
             }
         }
     }
@@ -521,6 +529,30 @@ private fun LazyListScope.collection(settings: LauncherSettings, c: AppCollectio
  * styles each with a mini preview, Aero's colour and reflection while Aero is chosen, and the
  * circles' transparency, blur and frost. Every control redraws the preview as it moves.
  */
+private fun LazyListScope.wallpapers(settings: LauncherSettings, back: () -> Unit) {
+    header("Wallpaper", back = back)
+    item {
+        val context = LocalContext.current
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                settings.customWallpaperUri = uri.toString()
+            }
+        }
+        SettingsGroup("Wallpaper") {
+            SettingsRow("Choose picture", onClick = { picker.launch(arrayOf("image/*")) }) {
+                Disclosure(if (settings.customWallpaperUri.isEmpty()) "Vita" else "Custom")
+            }
+            if (settings.customWallpaperUri.isNotEmpty()) {
+                SettingsRow("Reset wallpaper", divider = true, onClick = { settings.customWallpaperUri = "" }) { Disclosure() }
+            }
+            SettingsRow("Motion", divider = true) {
+                Segmented(WallpaperMotion.entries, settings.wallpaperMotion, { settings.wallpaperMotion = it }, { it.label })
+            }
+        }
+    }
+}
+
 private fun LazyListScope.icons(settings: LauncherSettings, apps: List<LaunchableApp>, back: () -> Unit) {
     header("Icons", back)
     item {
