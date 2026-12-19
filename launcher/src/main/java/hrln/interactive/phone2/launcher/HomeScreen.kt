@@ -628,11 +628,20 @@ fun HomeScreen(state: HomeState) {
                     }
                 }
         ) {
+            val cat = pages.getOrNull(pager.currentPage.mod(pages.size))
+            val catKey = when (cat) {
+                Category.All -> "all"
+                Category.Unread -> "unread"
+                is Category.OfSpace -> "space:${cat.space.name}"
+                is Category.OfCollection -> "collection:${cat.id}"
+                else -> null
+            }
+            val uri = if (catKey != null) settings.categoryWallpaper(catKey).ifEmpty { settings.customWallpaperUri } else settings.customWallpaperUri
             PagerWallpaper(
                 pages = pages,
                 position = position,
                 motion = settings.wallpaperMotion,
-                custom = rememberCustomWallpaper(settings.customWallpaperUri),
+                custom = rememberCustomWallpaper(uri),
                 scroll = { pager.currentPage + pager.currentPageOffsetFraction - startPage + scrollBase },
             )
             // Pool: the table fades in over the wallpaper, under the bubbles, as the pinch closes
@@ -810,7 +819,8 @@ private fun PagerWallpaper(pages: List<Category>, position: () -> Float, motion:
             custom, contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().graphicsLayer {
                 if (motion != WallpaperMotion.Still) {
-                    translationX = -scroll() * size.width * 0.008f
+                    // Parallax off the fractional page offset only, so a looping pager can't drag it off.
+                    translationX = -(scroll() % 1f) * size.width * 0.008f
                     scaleX = 1.2f
                     scaleY = 1.2f
                 }

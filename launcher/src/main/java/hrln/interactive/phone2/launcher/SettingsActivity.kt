@@ -533,21 +533,47 @@ private fun LazyListScope.wallpapers(settings: LauncherSettings, back: () -> Uni
     header("Wallpaper", back = back)
     item {
         val context = LocalContext.current
-        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val global = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
                 runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 settings.customWallpaperUri = uri.toString()
             }
         }
         SettingsGroup("Wallpaper") {
-            SettingsRow("Choose picture", onClick = { picker.launch(arrayOf("image/*")) }) {
+            SettingsRow("Default picture", onClick = { global.launch(arrayOf("image/*")) }) {
                 Disclosure(if (settings.customWallpaperUri.isEmpty()) "Vita" else "Custom")
             }
             if (settings.customWallpaperUri.isNotEmpty()) {
-                SettingsRow("Reset wallpaper", divider = true, onClick = { settings.customWallpaperUri = "" }) { Disclosure() }
+                SettingsRow("Reset default", divider = true, onClick = { settings.customWallpaperUri = "" }) { Disclosure() }
             }
             SettingsRow("Motion", divider = true) {
                 Segmented(WallpaperMotion.entries, settings.wallpaperMotion, { settings.wallpaperMotion = it }, { it.label })
+            }
+        }
+    }
+    // Per-category overrides, keyed by a stable id per category.
+    Category.pages.forEach { cat ->
+        val key = when (cat) {
+            Category.All -> "all"
+            Category.Unread -> "unread"
+            is Category.OfSpace -> "space:${cat.space.name}"
+            else -> null
+        } ?: return@forEach
+        item {
+            val context = LocalContext.current
+            val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) {
+                    runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    settings.setCategoryWallpaper(key, uri.toString())
+                }
+            }
+            SettingsGroup(cat.label) {
+                SettingsRow("Wallpaper", onClick = { pick.launch(arrayOf("image/*")) }) {
+                    Disclosure(if (settings.categoryWallpaper(key).isEmpty()) "Default" else "Custom")
+                }
+                if (settings.categoryWallpaper(key).isNotEmpty()) {
+                    SettingsRow("Reset", divider = true, onClick = { settings.setCategoryWallpaper(key, "") }) { Disclosure() }
+                }
             }
         }
     }

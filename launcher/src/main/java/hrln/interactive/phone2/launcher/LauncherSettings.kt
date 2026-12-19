@@ -56,6 +56,19 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     /** A user-picked home wallpaper URI; empty means the built-in Vita wave. */
     var customWallpaperUri by pref("", "customWallpaperUri")
 
+    /** Per-category wallpaper URIs, serialized as id=uri;id=uri. Empty value = fall back to global. */
+    private var categoryWallpaperRaw by pref("", "categoryWallpaperRaw")
+    fun categoryWallpaper(id: String): String =
+        categoryWallpaperRaw.split(";").mapNotNull { e ->
+            val p = e.split("=", limit = 2)
+            if (p.size == 2) p[0] to p[1] else null
+        }.toMap()[id] ?: ""
+    fun setCategoryWallpaper(id: String, uri: String) {
+        val rest = categoryWallpaperRaw.split(";").filter { it.isNotEmpty() && !it.startsWith("$id=") }.toMutableList()
+        if (uri.isNotEmpty()) rest.add("$id=$uri")
+        categoryWallpaperRaw = rest.joinToString(";")
+    }
+
     /** Gestures (Settings › Gestures), each independently switchable. */
     var searchFromTop by pref(true, "searchFromTop")
     var wallpaperLongPress by pref(true, "wallpaperLongPress")

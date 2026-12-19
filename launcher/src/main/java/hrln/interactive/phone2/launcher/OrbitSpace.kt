@@ -250,7 +250,11 @@ fun OrbitSpace(
                 )
                 GlassPill(
                     onClick = { onShortcut(sc, rect) },
-                    modifier = Modifier.widthIn(max = Size.orbitSpread).graphicsLayer { rotationZ = faceTurn.value },
+                    modifier = Modifier.widthIn(max = Size.orbitSpread).graphicsLayer {
+                        rotationZ = faceTurn.value
+                        // Pivot at the icon end so the label swings around the icon's axis, not itself.
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                    },
                 ) {
                     BasicText(
                         sc.label, style = type.body.copy(color = vita.ink, fontWeight = type.label.fontWeight),
