@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -473,10 +474,15 @@ fun HomeScreen(state: HomeState) {
     // The themed style's tint: the system's Material You accent, or the token's when there is none
     var gridDots by remember { mutableStateOf(GridDots()) }
     val accent = remember { systemAccent(view.context) ?: vita.accent }
+    // Search priority: count how many times each package was launched
+    val launchCounts = remember { mutableStateMapOf<String, Int>() }
     val host = remember(state, actionBrush, settings.iconStyle, settings.aeroColor, settings.aeroReflection, settings.circleTransparency, settings.circleBlur, settings.circleFrost, settings.materialYouIcons, accent) {
         BubbleHost(
             badge = { if (settings.badges) state.notifications.countFor(it.packageName) else 0 },
-            onOpen = ::tap,
+            onOpen = { app, bounds ->
+                launchCounts[app.packageName] = (launchCounts[app.packageName] ?: 0) + 1
+                tap(app, bounds)
+            },
             onLongPress = ::longPress,
             orbitKey = { space?.app?.key },
             onVerticalPage = { if (tutorialStep == 0) tutorialStep = 1 },
@@ -774,7 +780,7 @@ fun HomeScreen(state: HomeState) {
             startMode = settings.searchMode,
             open = searchOpen,
             progress = searchProgress,
-            apps = apps,
+            apps = apps.sortedByDescending { launchCounts[it.packageName] ?: 0 },
             repo = state.repo,
             onClose = ::closeSearch,
             onLaunch = { app -> closeSearch(); open(app, null) },
