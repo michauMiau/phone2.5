@@ -35,7 +35,6 @@ import hrln.interactive.phone2.designsystem.Size
 import hrln.interactive.phone2.designsystem.Spacing
 import hrln.interactive.phone2.designsystem.components.Bubble
 import hrln.interactive.phone2.designsystem.components.GlassPill
-import hrln.interactive.phone2.designsystem.components.LocalFaceRotation
 import hrln.interactive.phone2.designsystem.components.Sphere
 import hrln.interactive.phone2.designsystem.components.SphereFace
 import kotlinx.coroutines.coroutineScope
@@ -156,7 +155,8 @@ fun OrbitSpace(
 
 /**
  * The orbit around any sphere: [face] grows at [anchor] (root px, or the screen's centre) and
- * [shortcuts] fly out around it. The pool table's long-press uses it with the cue ball.
+ * [shortcuts] sweep out around it on arcs, orbiting the bubble as they settle into their spots.
+ * The pool table's long-press uses it with the cue ball.
  */
 @Composable
 fun OrbitSpace(
@@ -177,7 +177,6 @@ fun OrbitSpace(
     val type = Phone2.type.vita
     val motion = Phone2.motion
     val density = LocalDensity.current
-    val faceTurn = LocalFaceRotation.current
     val p = remember(anchor, shortcuts) { Animatable(0f) }
     val outs = remember(anchor, shortcuts) { shortcuts.map { Animatable(0f) } }
     LaunchedEffect(anchor, shortcuts, open) {
@@ -221,13 +220,21 @@ fun OrbitSpace(
                 .clickable(remember { MutableInteractionSource() }, null, enabled = open, onClick = onClose),
         )
 
-        // Shortcuts fly out from the bubble
+        // Shortcuts orbit out from the bubble: each rides an arc around the centre, its radius
+        // growing while its angle sweeps in from behind, like a satellite settling into orbit
         shortcuts.forEachIndexed { i, sc ->
             val (dx, dy) = spots[i]
             val a = outs[i]
+            val radius = hypot(dx, dy)
+            val angle = atan2(dy, dx)
             Column(
                 Modifier
-                    .placeAt { Offset(center.x + dx * a.value, center.y + dy * a.value) }
+                    .placeAt {
+                        val v = a.value
+                        val r = radius * v
+                        val t = angle - ORBIT_SWEEP * (1f - v)
+                        Offset(center.x + cos(t) * r, center.y + sin(t) * r)
+                    }
                     .graphicsLayer {
                         val v = a.value
                         alpha = v.coerceIn(0f, 1f)
@@ -292,3 +299,6 @@ private fun Modifier.placeAt(sphereCentred: Boolean = true, point: Density.() ->
 }
 
 private const val STAGGER_MS = 40L
+
+/** How far each shortcut sweeps around the bubble's centre on its way out: the orbit's arc. */
+private const val ORBIT_SWEEP = 1.9f // ≈109°
