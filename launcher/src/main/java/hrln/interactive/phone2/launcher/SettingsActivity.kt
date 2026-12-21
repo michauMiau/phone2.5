@@ -551,14 +551,16 @@ private fun LazyListScope.wallpapers(settings: LauncherSettings, back: () -> Uni
             }
         }
     }
-    // Per-category overrides, keyed by a stable id per category.
-    Category.pages.forEach { cat ->
+    // Per-category overrides, keyed by a stable id per category — the same keys HomeScreen reads.
+    // Collections follow the spaces, in the order the category bar shows them.
+    val cats = Category.pages + settings.collections.map { Category.OfCollection(it) }
+    cats.forEach { cat ->
         val key = when (cat) {
             Category.All -> "all"
             Category.Unread -> "unread"
             is Category.OfSpace -> "space:${cat.space.name}"
-            else -> null
-        } ?: return@forEach
+            is Category.OfCollection -> "collection:${cat.id}"
+        }
         item {
             val context = LocalContext.current
             val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

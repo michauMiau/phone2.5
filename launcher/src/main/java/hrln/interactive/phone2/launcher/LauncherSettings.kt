@@ -143,7 +143,11 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     fun updateCollection(id: String, change: (AppCollection) -> AppCollection) =
         saveCollections(collections.map { if (it.id == id) change(it) else it })
 
-    fun deleteCollection(id: String) = saveCollections(collections.filterNot { it.id == id })
+    fun deleteCollection(id: String) {
+        // Drop the collection's wallpaper override too, or the entry lingers forever.
+        setCategoryWallpaper("collection:$id", "")
+        saveCollections(collections.filterNot { it.id == id })
+    }
 
     /** Adds [app] to collection [id], or takes it out. */
     fun setInCollection(id: String, app: LaunchableApp, inIt: Boolean) = updateCollection(id) { c ->
