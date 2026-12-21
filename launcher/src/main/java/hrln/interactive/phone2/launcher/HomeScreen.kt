@@ -395,10 +395,31 @@ fun HomeScreen(state: HomeState) {
         val homes = onScreen().map { it.second }
         rackAt = if (homes.isEmpty()) null else Offset((homes.minOf { it.x } + homes.maxOf { it.x }) / 2, (homes.minOf { it.y } + homes.maxOf { it.y }) / 2)
     }
+    // ── Drag to reorder (home.md): hold a bubble still and it's picked up; it rides the finger
+    // until dropped on another bubble (new order) or a corner dock slot (pinned there). The
+    // finger's position is read while drawing (Honeycomb.kt), so dragging redraws layers only.
+    var dragApp by remember { mutableStateOf<LaunchableApp?>(null) }
+    var dragPos by remember { mutableStateOf(Offset.Zero) }
+    var dragTargetKey by remember { mutableStateOf<String?>(null) }
+    var dragCorner by remember { mutableStateOf<DockCorner?>(null) }
+    // The corner dock slots' bounds (root px), reported by CornerDockSlot for drop hit-testing
+    val dockRects = remember { HashMap<DockCorner, androidx.compose.ui.geometry.Rect>() }
+    val dockPadPx = with(density) { Spacing.s12.toPx() }
+    fun dockAt(p: Offset): DockCorner? = DockCorner.entries.firstOrNull { side ->
+        val r = dockRects[side]
+        r != null && p.x >= r.left - dockPadPx && p.x <= r.right + dockPadPx && p.y >= r.top - dockPadPx && p.y <= r.bottom + dockPadPx
+    }
+    /** The bubble's bounds in root px, for the orbit's reveal; null when it isn't on screen. */
+    fun boundsOf(app: LaunchableApp): android.graphics.Rect? {
+        val r = placed.values.firstOrNull { it.first.key == app.key }?.second?.boundsInRoot() ?: return null
+        return android.graphics.Rect(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt())
+    }
     val canPinch by rememberUpdatedState(
         !searchOpen && !spaceOpen && picking == null && historyOf == null && pool == null &&
-            (!tutorial || tutorialStep == 3) && !arriving && pullPx == 0f,
+            dragApp == null && (!tutorial || tutorialStep == 3) && !arriving && pullPx == 0f,
     )
+    /** A reorder drag may be picked up on the same free screen a pinch may start on. */
+    val canDrag by rememberUpdatedState(canPinch)
     fun enterPool() {
         val bubbles = onScreen()
         val c = rackAt ?: Offset.Zero
@@ -483,7 +504,9 @@ fun HomeScreen(state: HomeState) {
                 launchCounts[app.packageName] = (launchCounts[app.packageName] ?: 0) + 1
                 tap(app, bounds)
             },
-            onLongPress = ::longPress,
+            // With drag-to-reorder on, the bubble's long press belongs to the drag gesture;
+            // letting go without moving opens the orbit from there instead (HomeScreen's handler)
+            onLongPress = { app, bounds -> if (!settings.dragReorder) longPress(app, bounds) },
             orbitKey = { space?.app?.key },
             onVerticalPage = { if (tutorialStep == 0) tutorialStep = 1 },
             shrink = { lerp(1f, Size.poolZoom, stage()) },
@@ -495,6 +518,9 @@ fun HomeScreen(state: HomeState) {
             face = { app -> iconFace(app, settings.iconStyle, Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons) },
             circle = { app -> iconCircle(app, settings.iconStyle, vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost) },
             onPlaced = { slot, app, at -> if (at == null) placed.remove(slot) else placed[slot] = app to at },
+            dragKey = { dragApp?.key },
+            dragFinger = { dragPos },
+            dropKey = { dragTargetKey },
         )
     }
 
@@ -584,7 +610,9 @@ fun HomeScreen(state: HomeState) {
                     }
                 }
                 // Edge gesture, empty-wallpaper long press, drag reorder and swipe-to-app.
-                // Nothing here is consumed, so the pager and bubbles keep their own gestures.
+                // Recognition never consumes, so the pager and bubbles keep their own gestures —
+                // except once a reorder drag picks a bubble up: from there on its events are
+                // consumed in the Initial pass, so the grid stays put under the finger.
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -614,13 +642,50 @@ fun HomeScreen(state: HomeState) {
                         // No bubble under the finger means the press landed on the wallpaper.
                         val from = at(down.position)
                         val target = at(last)
-                        when {
+                        if (settings.dragReorder && held == null && from != null && canDrag) {
+                            // The bubble is picked up: it rides the finger until it's dropped.
+                            dragApp = from
+                            dragPos = last
+                            haptics.perform(Haptic.Threshold)
+                            var dragged = false
+                            var over: LaunchableApp? = null
+                            var corner: DockCorner? = null
+                            while (true) {
+                                val e = awaitPointerEvent(PointerEventPass.Initial)
+                                val c = e.changes.firstOrNull { it.id == id } ?: break
+                                if (!c.pressed) break
+                                e.changes.forEach { it.consume() }
+                                last = c.position
+                                dragPos = last
+                                if ((last - down.position).getDistance() > slopPx) dragged = true
+                                corner = dockAt(last)
+                                over = if (corner == null) at(last)?.takeIf { it.key != from.key } else null
+                                dragTargetKey = over?.key
+                                dragCorner = corner
+                            }
+                            val onto = over
+                            val pinned = corner
+                            dragApp = null
+                            dragTargetKey = null
+                            dragCorner = null
+                            dragPos = Offset.Zero
+                            when {
+                                pinned != null -> {
+                                    if (pinned == DockCorner.Left) settings.cornerLeftApp = from.packageName
+                                    else settings.cornerRightApp = from.packageName
+                                    haptics.perform(Haptic.Confirm)
+                                }
+                                dragged && onto != null -> {
+                                    settings.moveApp(state.apps, from, onto)
+                                    haptics.perform(Haptic.Confirm)
+                                }
+                                // Letting go without moving is a plain long press: open the orbit
+                                !dragged -> longPress(from, boundsOf(from))
+                                // Dropped on empty space: the bubble snaps back to its slot
+                            }
+                        } else when {
                             held == null && from == null && settings.wallpaperLongPress ->
                                 view.context.startActivity(Intent(view.context, SettingsActivity::class.java))
-                            settings.dragReorder && held == true && moved && from != null && target != null && from.key != target.key -> {
-                                settings.moveApp(apps, from, target)
-                                haptics.perform(Haptic.Confirm)
-                            }
                             settings.swipeToAction && held == true && moved && from != null && target != null && from.key != target.key &&
                                 kotlin.math.abs(last.x - down.position.x) > kotlin.math.abs(last.y - down.position.y) * 2f -> {
                                 scope.launch {
@@ -682,6 +747,37 @@ fun HomeScreen(state: HomeState) {
                 }
                 }
             }
+            // ── Corner dock: quick-launch spheres pinned to the bottom corners, on every
+            // category page. Drag a bubble onto a slot (with *Drag to reorder* on) to pin it
+            // there; tap launches, long-press takes it out. They fade with the pool table.
+            val dockLeft = settings.cornerLeftApp.takeIf { it.isNotEmpty() }?.let { appsByPackage[it]?.firstOrNull() }
+            val dockRight = settings.cornerRightApp.takeIf { it.isNotEmpty() }?.let { appsByPackage[it]?.firstOrNull() }
+            CornerDockSlot(
+                app = dockLeft,
+                host = host,
+                dragging = dragApp != null,
+                hovered = dragCorner == DockCorner.Left,
+                onPlaced = { dockRects[DockCorner.Left] = it },
+                onLaunch = { app, bounds ->
+                    launchCounts[app.packageName] = (launchCounts[app.packageName] ?: 0) + 1
+                    open(app, bounds)
+                },
+                onRemove = { settings.cornerLeftApp = ""; haptics.perform(Haptic.Confirm) },
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = Spacing.s12, bottom = navBottom + Spacing.s4).graphicsLayer { alpha = host.chrome() },
+            )
+            CornerDockSlot(
+                app = dockRight,
+                host = host,
+                dragging = dragApp != null,
+                hovered = dragCorner == DockCorner.Right,
+                onPlaced = { dockRects[DockCorner.Right] = it },
+                onLaunch = { app, bounds ->
+                    launchCounts[app.packageName] = (launchCounts[app.packageName] ?: 0) + 1
+                    open(app, bounds)
+                },
+                onRemove = { settings.cornerRightApp = ""; haptics.perform(Haptic.Confirm) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = Spacing.s12, bottom = navBottom + Spacing.s4).graphicsLayer { alpha = host.chrome() },
+            )
             // Dots live outside the category pager, so they stay in place when its pages slide.
             // The pager's fractional position is read inside DotsColumn, so a swipe only redraws
             // the dots instead of recomposing the whole home every frame.

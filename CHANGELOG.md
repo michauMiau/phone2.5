@@ -1,5 +1,17 @@
 # Changelog
 
+## Drag to reorder and the corner dock
+
+- With *Drag to reorder* on, holding a bubble still picks it up: it rides the finger, lifted and
+  above its neighbours, while the grid stays put underneath. Drop it on another bubble to save a
+  new order; let go without moving and the bubble's orbit opens, as a plain long press would.
+  Dropping on empty space snaps the bubble back. The finger's position is read while drawing, so
+  a drag redraws layers instead of recomposing the home.
+- The corner dock: two small spheres pinned to the home's bottom corners, on every category page.
+  Drag a bubble onto a slot to pin that app there — tap launches it, long-press takes it out.
+  An empty slot is a faint ring that brightens while a drag is in flight and turns accent under
+  the dragged icon. Assignments live in `cornerLeftApp` / `cornerRightApp` (package names).
+
 ## Performance
 
 - The icon-face turn no longer recomposes the whole home on every animation frame. The angle is

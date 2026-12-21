@@ -79,6 +79,11 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     /** Saved bubble order, by app key, comma separated. */
     var appOrder by pref("", "appOrder")
 
+    /** Corner dock (home.md › the corner dock): the app pinned to each bottom corner of Home,
+     * by package name. "" is an empty slot. */
+    var cornerLeftApp by pref("", "cornerLeftApp")
+    var cornerRightApp by pref("", "cornerRightApp")
+
     // ── Icons (design/specs/icons.md): style, Aero's tint and reflection, the circles' look
     var iconStyle by pref(IconStyle.Regular, "iconStyle") { IconStyle.valueOf(it) }
     /** The Aero glyph's tint, as ARGB. */

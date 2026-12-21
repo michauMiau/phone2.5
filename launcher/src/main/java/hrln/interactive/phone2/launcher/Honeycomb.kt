@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import hrln.interactive.phone2.designsystem.Haptic
 import hrln.interactive.phone2.designsystem.Phone2
 import hrln.interactive.phone2.designsystem.rememberHaptics
@@ -60,6 +61,12 @@ class BubbleHost(
     val circle: (LaunchableApp) -> IconCircle? = { null },
     /** Each bubble slot reports where it is (null once it's gone), so the pool table can find what's on screen. */
     val onPlaced: (slot: Any, app: LaunchableApp, at: LayoutCoordinates?) -> Unit = { _, _, _ -> },
+    /** The app a reorder drag picked up: its bubble rides the finger instead of its slot (home.md › drag to reorder). */
+    val dragKey: () -> String? = { null },
+    /** The finger's position (root px) during a reorder drag. */
+    val dragFinger: () -> Offset = { Offset.Zero },
+    /** The app a reorder drag is hovering as its drop target: its bubble swells to show the drop. */
+    val dropKey: () -> String? = { null },
 )
 
 /**
@@ -184,6 +191,8 @@ private fun BubbleSlot(app: LaunchableApp, host: BubbleHost, arrival: Arrival?, 
     val home = remember { floatArrayOf(Float.NaN, Float.NaN) }
     DisposableEffect(slot, app) { onDispose { host.onPlaced(slot, app, null) } }
     val inOrbit = host.orbitKey() == app.key
+    // A reorder drag picked this bubble up: it rides the finger, lifted above its neighbours
+    val dragging = host.dragKey() == app.key
     val vita = Phone2.vita
     val density = LocalDensity.current
     val dropPx = with(density) { Size.arrivalDrop.toPx() }
@@ -195,6 +204,7 @@ private fun BubbleSlot(app: LaunchableApp, host: BubbleHost, arrival: Arrival?, 
     val shade = vita.ink
     Box(
         modifier
+            .zIndex(if (dragging) 1f else 0f)
             // First arrival: a shadow grows in the slot as the bubble comes down, then fades
             .drawBehind {
                 val ms = (arrival ?: return@drawBehind).clock.value - drop
@@ -218,6 +228,19 @@ private fun BubbleSlot(app: LaunchableApp, host: BubbleHost, arrival: Arrival?, 
                     val o = host.pull(Offset(home[0], home[1]))
                     translationX = o.x
                     translationY = o.y
+                    // Reorder drag: the picked-up bubble rides the finger, lifted off the grid
+                    if (dragging) {
+                        val f = host.dragFinger()
+                        translationX += f.x - home[0]
+                        translationY += f.y - home[1]
+                        scaleX *= DragLift
+                        scaleY *= DragLift
+                    }
+                }
+                // The drop target swells while the dragged bubble is over it
+                if (host.dropKey() == app.key) {
+                    scaleX *= DropSwell
+                    scaleY *= DropSwell
                 }
                 val a = arrival ?: return@graphicsLayer
                 val ms = a.clock.value - drop
@@ -247,3 +270,9 @@ private fun BubbleSlot(app: LaunchableApp, host: BubbleHost, arrival: Arrival?, 
         )
     }
 }
+
+/** How much the picked-up bubble grows while it rides the finger (home.md › drag to reorder). */
+private const val DragLift = 1.12f
+
+/** How much the drop target swells while the dragged bubble is over it. */
+private const val DropSwell = 1.1f
