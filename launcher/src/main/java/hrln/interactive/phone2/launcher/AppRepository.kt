@@ -281,7 +281,16 @@ private fun Drawable.frontContent(px: Int): ImageBitmap {
     val c = Canvas(bmp)
     if (this is AdaptiveIconDrawable) {
         val inset = px / 4
-        foreground?.apply { setBounds(Rect(-inset, -inset, px + inset, px + inset)); draw(c) }
+        val fg = foreground
+        if (fg != null) {
+            fg.setBounds(Rect(-inset, -inset, px + inset, px + inset))
+            fg.draw(c)
+        } else {
+            // Some adaptive icons ship without a foreground; drawing nothing left a blank
+            // silhouette, so fall back to the whole icon.
+            setBounds(0, 0, px, px)
+            draw(c)
+        }
     } else {
         val inset = (px * 0.15f).roundToInt()
         setBounds(inset, inset, px - inset, px - inset)

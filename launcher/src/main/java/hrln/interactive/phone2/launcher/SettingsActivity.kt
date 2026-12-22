@@ -593,7 +593,7 @@ private fun LazyListScope.icons(settings: LauncherSettings, apps: List<Launchabl
                     BasicText("No apps to preview", style = Phone2.type.vita.body.copy(color = Phone2.vita.mute))
                 } else {
                     Sphere(
-                        face = iconFace(app, settings.iconStyle, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons),
+                        face = iconFace(app, settings.iconStyle, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons, settings.themedColor),
                         size = Size.sphereHero,
                         circle = iconCircle(app, settings.iconStyle, Phone2.vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost),
                     )
@@ -609,7 +609,35 @@ private fun LazyListScope.icons(settings: LauncherSettings, apps: List<Launchabl
                 Toggle(settings.materialYouIcons, { settings.materialYouIcons = it })
             }
             SettingsRow("Tint", divider = true) {
-                BasicText("System accent on icon shape", style = Phone2.type.vita.body.copy(color = Phone2.vita.mute))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s6),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(if (settings.themedColor == 0) Phone2.vita.track else androidx.compose.ui.graphics.Color.Transparent)
+                            .border(
+                                if (settings.themedColor == 0) Size.focusRing else Size.rimThin,
+                                if (settings.themedColor == 0) Phone2.vita.accent else Phone2.vita.rim,
+                                CircleShape,
+                            )
+                            .clickable { settings.themedColor = 0 }
+                            .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
+                    ) { BasicText("Auto", style = Phone2.type.vita.body.copy(color = Phone2.vita.mute)) }
+                    aeroSwatches.forEach { c ->
+                        val on = settings.themedColor == c.toArgb()
+                        Box(
+                            Modifier
+                                .size(Size.sphereSmall - Spacing.s4)
+                                .clip(CircleShape)
+                                .background(SolidColor(c))
+                                .border(if (on) Size.focusRing else Size.rimThin, if (on) Phone2.vita.accent else Phone2.vita.rim, CircleShape)
+                                .clickable { settings.themedColor = c.toArgb() },
+                        )
+                    }
+                }
             }
         }
     }
@@ -680,6 +708,7 @@ private fun LazyListScope.icons(settings: LauncherSettings, apps: List<Launchabl
             settings.materialYouIcons = true
             settings.iconStyle = IconStyle.Regular
             settings.aeroColor = 0xFF2563FF.toInt()
+            settings.themedColor = 0
             settings.aeroReflection = 0.7f
             settings.circleTransparency = 1f
             settings.circleBlur = 0f
@@ -701,7 +730,7 @@ private fun IconsPreview(settings: LauncherSettings, apps: List<LaunchableApp>) 
         ) {
             apps.take(5).forEach { app ->
                 Bubble(
-                    face = iconFace(app, settings.iconStyle, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons),
+                    face = iconFace(app, settings.iconStyle, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons, settings.themedColor),
                     circle = iconCircle(app, settings.iconStyle, Phone2.vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost),
                     contentDescription = app.label,
                 )
@@ -718,7 +747,7 @@ private fun StylePreview(app: LaunchableApp, style: IconStyle, settings: Launche
     val fallback = Phone2.vita.accent
     val accent = remember { systemAccent(context) ?: fallback }
     Sphere(
-        face = iconFace(app, style, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons),
+        face = iconFace(app, style, androidx.compose.ui.graphics.Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons, settings.themedColor),
         Size.sphereSmall,
         circle = iconCircle(app, style, Phone2.vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost),
     )

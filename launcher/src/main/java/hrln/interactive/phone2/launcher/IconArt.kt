@@ -12,12 +12,12 @@ import hrln.interactive.phone2.designsystem.components.SphereFace
  * dominant colour), Dominant puts the foreground on its dominant colour, and Aero tints with the
  * chosen colour and adds [reflection]'s gloss.
  */
-fun iconFace(app: LaunchableApp, style: IconStyle, aero: Color, reflection: Float, accent: Color, materialYou: Boolean = false): SphereFace {
+fun iconFace(app: LaunchableApp, style: IconStyle, aero: Color, reflection: Float, accent: Color, materialYou: Boolean = false, themedColor: Int = 0): SphereFace {
     val themed = app.mono ?: app.front
     val tint = when (style) {
         IconStyle.Dominant, IconStyle.Mixed -> app.dominant
         IconStyle.Aero -> aero
-        else -> accent
+        else -> if (themedColor != 0) Color(themedColor) else accent
     }
     if (materialYou || style == IconStyle.Themed || style == IconStyle.Mixed || style == IconStyle.Aero)
         return SphereFace.Tinted(themed, tint, if (style == IconStyle.Aero) reflection else 0f)

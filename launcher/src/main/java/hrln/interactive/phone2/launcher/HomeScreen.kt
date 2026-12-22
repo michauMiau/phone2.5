@@ -29,7 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -495,13 +494,11 @@ fun HomeScreen(state: HomeState) {
     // The themed style's tint: the system's Material You accent, or the token's when there is none
     var gridDots by remember { mutableStateOf(GridDots()) }
     val accent = remember { systemAccent(view.context) ?: vita.accent }
-    // Search priority: count how many times each package was launched
-    val launchCounts = remember { mutableStateMapOf<String, Int>() }
-    val host = remember(state, actionBrush, settings.iconStyle, settings.aeroColor, settings.aeroReflection, settings.circleTransparency, settings.circleBlur, settings.circleFrost, settings.materialYouIcons, accent) {
+    val host = remember(state, actionBrush, settings.iconStyle, settings.aeroColor, settings.themedColor, settings.aeroReflection, settings.circleTransparency, settings.circleBlur, settings.circleFrost, settings.materialYouIcons, accent) {
         BubbleHost(
             badge = { if (settings.badges) state.notifications.countFor(it.packageName) else 0 },
             onOpen = { app, bounds ->
-                launchCounts[app.packageName] = (launchCounts[app.packageName] ?: 0) + 1
+                settings.recordLaunch(app.packageName)
                 tap(app, bounds)
             },
             // With drag-to-reorder on, the bubble's long press belongs to the drag gesture;
@@ -515,7 +512,7 @@ fun HomeScreen(state: HomeState) {
                 if (c == null || !rackArea.contains(home)) Offset.Zero else (c - home) * ((1f - PoolRackPack) * stage())
             },
             chrome = { 1f - stage() },
-            face = { app -> iconFace(app, settings.iconStyle, Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons) },
+            face = { app -> iconFace(app, settings.iconStyle, Color(settings.aeroColor), settings.aeroReflection, accent, settings.materialYouIcons, settings.themedColor) },
             circle = { app -> iconCircle(app, settings.iconStyle, vita.rim, settings.circleTransparency, settings.circleBlur, settings.circleFrost) },
             onPlaced = { slot, app, at -> if (at == null) placed.remove(slot) else placed[slot] = app to at },
             dragKey = { dragApp?.key },
@@ -759,7 +756,7 @@ fun HomeScreen(state: HomeState) {
                 hovered = dragCorner == DockCorner.Left,
                 onPlaced = { dockRects[DockCorner.Left] = it },
                 onLaunch = { app, bounds ->
-                    launchCounts[app.packageName] = (launchCounts[app.packageName] ?: 0) + 1
+                    settings.recordLaunch(app.packageName)
                     open(app, bounds)
                 },
                 onRemove = { settings.cornerLeftApp = ""; haptics.perform(Haptic.Confirm) },
@@ -772,7 +769,7 @@ fun HomeScreen(state: HomeState) {
                 hovered = dragCorner == DockCorner.Right,
                 onPlaced = { dockRects[DockCorner.Right] = it },
                 onLaunch = { app, bounds ->
-                    launchCounts[app.packageName] = (launchCounts[app.packageName] ?: 0) + 1
+                    settings.recordLaunch(app.packageName)
                     open(app, bounds)
                 },
                 onRemove = { settings.cornerRightApp = ""; haptics.perform(Haptic.Confirm) },
@@ -876,10 +873,10 @@ fun HomeScreen(state: HomeState) {
             startMode = settings.searchMode,
             open = searchOpen,
             progress = searchProgress,
-            apps = apps.sortedByDescending { launchCounts[it.packageName] ?: 0 },
+            apps = apps.sortedByDescending { settings.launchCount(it.packageName) },
             repo = state.repo,
             onClose = ::closeSearch,
-            onLaunch = { app -> closeSearch(); open(app, null) },
+            onLaunch = { app -> closeSearch(); settings.recordLaunch(app.packageName); open(app, null) },
         )
 
         pool?.let { androidx.compose.runtime.key(it) { PoolTable(it, onLeave = ::leavePool) } }

@@ -79,6 +79,20 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     /** Saved bubble order, by app key, comma separated. */
     var appOrder by pref("", "appOrder")
 
+    /** Search priority: launch counts by package, serialized pkg=count;pkg=count. */
+    private var launchCountsRaw by pref("", "launchCounts")
+    fun launchCount(pkg: String): Int = parseLaunchCounts()[pkg] ?: 0
+    fun recordLaunch(pkg: String) {
+        val counts = parseLaunchCounts().toMutableMap()
+        counts[pkg] = (counts[pkg] ?: 0) + 1
+        launchCountsRaw = counts.entries.joinToString(";") { "${it.key}=${it.value}" }
+    }
+    private fun parseLaunchCounts(): Map<String, Int> =
+        launchCountsRaw.split(";").mapNotNull { e ->
+            val p = e.split("=", limit = 2)
+            if (p.size == 2) p[0] to (p[1].toIntOrNull() ?: 0) else null
+        }.toMap()
+
     /** Corner dock (home.md › the corner dock): the app pinned to each bottom corner of Home,
      * by package name. "" is an empty slot. */
     var cornerLeftApp by pref("", "cornerLeftApp")
@@ -88,6 +102,8 @@ class LauncherSettings private constructor(private val prefs: SharedPreferences)
     var iconStyle by pref(IconStyle.Regular, "iconStyle") { IconStyle.valueOf(it) }
     /** The Aero glyph's tint, as ARGB. */
     var aeroColor by pref(0xFF2563FF.toInt(), "aeroColor") { it.toInt() }
+    /** The Themed style's tint, as ARGB; 0 follows the system accent. */
+    var themedColor by pref(0, "themedColor") { it.toInt() }
     var aeroReflection by pref(0.7f, "aeroReflection") { it.toFloat() }
     var circleTransparency by pref(1f, "circleTransparency") { it.toFloat() }
     var circleBlur by pref(0f, "circleBlur") { it.toFloat() }
